@@ -1,0 +1,17 @@
+# 统一换行：仓库内一律 LF（prettier 的 endOfLine 也是 lf）。
+# 不写这条时 Windows 上 core.autocrlf=true 会把工作区文件转成 CRLF，
+# 于是 `pnpm run format:check` 会把所有上游文件都判成「未格式化」。
+* text=auto eol=lf
+# 二进制素材不做换行转换（也不参与文本 diff）
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.webm binary
+*.mov binary
+*.mp4 binary
+*.wav binary
+*.ttf binary
+*.otf binary
+*.zip binary

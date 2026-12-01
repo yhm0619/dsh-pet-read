@@ -66,6 +66,8 @@ const keep = [
   'assets/main-character.png',
   'scripts/ensure-electron.mjs',
   'cordis.patch.yml',
+  // fork 声明：说明本包基于哪个上游版本、改了哪些地方（跟包一起发布，装完能在 node_modules 里看到）
+  'NOTICE',
 ];
 writeFileSync(PKG, JSON.stringify({ ...pkg, files: keep }, null, 2) + '\n', 'utf8');
 console.log(`[prepare] ✓ package.json files=[${keep.join(', ')}]`);

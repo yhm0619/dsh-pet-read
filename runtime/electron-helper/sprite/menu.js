@@ -36,6 +36,11 @@ Object.assign(PetSprite.prototype, {
       // 「待办事项」是待办面板的唯一入口（单击宠物不再弹面板），排在余额之后。
       { label: '待办事项', action: 'todo', hint: S.TODO_HOTKEY_HINT },
       { label: '碎碎念', action: 'whisper' },
+      // 「互动碎碎念」：开启后按配置间隔偷看屏幕并随口吐槽；开启态文案带后缀，再点一次关闭。
+      {
+        label: this.chatInteractiveOn ? '互动碎碎念（已开启）' : '互动碎碎念',
+        action: 'whisper-interactive',
+      },
       { label: '对话', action: 'chat', hint: S.CHAT_HOTKEY_HINT },
     ];
     // 「配图」：与浏览器端同一份分支（纳入对话的配图 / 其他），点一张就用它说一句；没有可用图时
@@ -131,6 +136,11 @@ Object.assign(PetSprite.prototype, {
     if (leaf.action === 'whisper') {
       // leaf.image 只在「配图」菜单的子项上出现：指定这一句用哪张图，其余入口不带（仍随机抽图）。
       this.showWhisperFromMenu(leaf.image); // 立即让 host 强制新生成一句并展示（绕过节流；展示路径与周期触发一致）
+      return;
+    }
+    if (leaf.action === 'whisper-interactive') {
+      // 互动碎碎念：开/关识屏循环。气泡由宿主写 S.say、经 /state 回来，这里只切模式。
+      this.toggleChatInteractive();
       return;
     }
     if (leaf.action === 'chat') {

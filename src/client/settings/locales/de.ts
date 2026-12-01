@@ -304,5 +304,33 @@ export const de: Record<Key, string> = {
   'motion.turn': 'Drehen',
   'motion.move': 'Bewegen',
   'motion.action': 'Zufallsaktion',
+  interactiveTitle: 'Interaktives Geplauder (Bildschirm lesen)',
+  interactiveHint:
+    'Aktivieren im Desktop-Kontextmenü des Pets → „Interaktives Geplauder“. Es schaut regelmäßig auf den Bildschirm und lässt das Vision-Modell ein bis zwei Sätze sagen (keine Antwort, kein Meme). Nur der Desktop-Modus kann still aufnehmen; im Web wird nur „Desktop-Modus nötig“ angezeigt. Globaler Standard für alle Pets inkl. Pet-Packs.',
+  interactiveIntervalLabel: 'Bildschirm-Intervall (Sekunden)',
+  interactiveIntervalHint:
+    '5–3600 s, Standard 30. Desktop-Pets starten nach dem Speichern mit dem neuen Intervall neu; DSH selbst nicht.',
+  interactiveStyleLabel: 'Stil des Geplauders',
+  interactiveStyleHint:
+    'Betrifft nur die Bildschirm-Kommentare: soft ist gesprächsnah, sharp ist der spitze Kumpel, persona folgt der Persona exakt.',
+  'interactiveStyle.soft': 'Weich (Standard)',
+  'interactiveStyle.sharp': 'Spitzer Kumpel',
+  'interactiveStyle.persona': 'Persona exakt folgen',
+  visionProviderLabel: 'Vision-Anbieter',
+  visionProviderHint:
+    'Beim Wechsel werden Standard-URL und -Modell des Anbieters eingetragen; beides bleibt editierbar.',
+  'visionProvider.zhipu': 'Zhipu GLM',
+  'visionProvider.doubao': 'Doubao / Volcengine Ark',
+  'visionProvider.openai': 'OpenAI',
+  'visionProvider.custom': 'Benutzerdefiniert (OpenAI-kompatibel)',
+  visionModelLabel: 'Vision-Modell',
+  visionModelHint: 'glm-4.6v empfohlen (schnell und günstig); glm-4.6v-flash ist günstiger, glm-4.6v-flashx schneller.',
+  visionBaseUrlLabel: 'Endpunkt-URL',
+  visionBaseUrlHint:
+    'Basis-URL eines OpenAI-kompatiblen Endpunkts (/chat/completions wird angehängt); ändert sich mit dem Anbieter.',
+  visionApiKeyLabel: 'Vision-API-Schlüssel',
+  visionApiKeyHint:
+    'Leer speichern löscht den gespeicherten Schlüssel und fällt auf Umgebungsvariablen (ZHIPU_API_KEY usw.) oder die .env aus interactiveVisionEnvFile zurück.',
+  visionApiKeyPlaceholder: 'Leer = Umgebung / .env',
   uninstallCmd: 'dsh plugin --profile {profile} remove dsh-pet',
 };

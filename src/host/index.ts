@@ -21,6 +21,7 @@ import { createPetLookup } from './plugin/pet-lookup.ts';
 import { createDownloadReport } from './plugin/download-report.ts';
 import { createWorkStatusBridge } from './plugin/work-status-bridge.ts';
 import { registerTodoReminders } from './plugin/todo-reminders.ts';
+import { createInteractiveService } from './interactive/index.ts';
 import { DEEPSEEK_OFFICIAL_PROVIDER_ID } from './balance/providers/deepseek-official.ts';
 import { ensureDeepseekAsrProvider } from './voice/builtin-deepseek-asr.ts';
 import { ensureDeepseekTtsProvider } from './voice/builtin-deepseek-tts.ts';
@@ -136,6 +137,18 @@ export function apply(ctx: any): void {
     ...sessionNotify,
     ctx,
     todos,
+    // 互动碎碎念：截图由桌面 Helper 发来，这里只管「认人 → 看图 → 写回同一个 say 叶子」。
+    // 串行、去重与记录都在服务里，路由层只转一次请求。
+    interactive: createInteractiveService({
+      userRoot,
+      state,
+      log,
+      environment: (opts) =>
+        currentEnvironment({
+          force: opts?.fresh === true,
+          ...(opts?.city === undefined ? {} : { city: opts.city }),
+        }),
+    }),
     // 环境查询：/environment 与 system 时间行共用同一个取数口。
     // 传了 city 就照传（空串 = 忽略配置、按 IP 定位，设置页「检测」走这条）；
     // 没传则交回 currentEnvironment 里注入的读取口。

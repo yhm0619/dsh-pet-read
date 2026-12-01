@@ -17,6 +17,7 @@ import { handleConfigRoutes } from './config/index.ts';
 import { handleDesktopRoutes } from './desktop.ts';
 import { handleEnvironmentRoutes } from './environment.ts';
 import { handleInteractionRoutes } from './interaction.ts';
+import { handleInteractiveRoutes } from './interactive.ts';
 import { handleMenuRoutes } from './menu.ts';
 import { handleMotionRoutes } from './motion.ts';
 import { handlePlaybackRoutes } from './playback.ts';
@@ -37,6 +38,7 @@ const HANDLERS: readonly RouteHandler[] = [
   handleBalanceRoutes,
   handleEnvironmentRoutes,
   handleInteractionRoutes,
+  handleInteractiveRoutes,
   handleMotionRoutes,
   handlePlaybackRoutes,
   handleSleepRoutes,
@@ -62,6 +64,8 @@ function sleepGated(rest: string, method: string): boolean {
   return (
     rest === 'anim' ||
     rest === 'whisper' ||
+    // 识屏吐槽也是「会主动出声」的打扰：睡着时不该被看屏幕叫醒
+    rest === 'interactive/tick' ||
     rest === 'balance' ||
     rest === 'environment' ||
     rest === 'broadcast' ||

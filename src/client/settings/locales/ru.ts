@@ -304,5 +304,33 @@ export const ru: Record<Key, string> = {
   'motion.turn': 'Поворот',
   'motion.move': 'Движение',
   'motion.action': 'Случайное действие',
+  interactiveTitle: 'Интерактивная болтовня (чтение экрана)',
+  interactiveHint:
+    'Включается в контекстном меню питомца на рабочем столе → «Интерактивная болтовня». Периодически смотрит на экран и позволяет модели зрения сказать одну-две фразы (без ответа, без мемов). Тихо снимать экран умеет только режим рабочего стола; в вебе показывается лишь подсказка о нём. Глобальная настройка для всех питомцев, включая pet pack.',
+  interactiveIntervalLabel: 'Интервал просмотра (секунды)',
+  interactiveIntervalHint:
+    '5–3600 с, по умолчанию 30. После сохранения питомцы рабочего стола перезапускаются с новым интервалом; сам DSH перезапускать не нужно.',
+  interactiveStyleLabel: 'Стиль болтовни',
+  interactiveStyleHint:
+    'Влияет только на комментарии к экрану: soft ближе к беседе, sharp — язвительный приятель, persona точно следует образу.',
+  'interactiveStyle.soft': 'Мягкий (по умолчанию)',
+  'interactiveStyle.sharp': 'Язвительный приятель',
+  'interactiveStyle.persona': 'Следовать образу',
+  visionProviderLabel: 'Провайдер зрения',
+  visionProviderHint:
+    'При смене провайдера подставляются его адрес и модель по умолчанию; оба поля остаются редактируемыми.',
+  'visionProvider.zhipu': 'Zhipu GLM',
+  'visionProvider.doubao': 'Doubao / Volcengine Ark',
+  'visionProvider.openai': 'OpenAI',
+  'visionProvider.custom': 'Свой (совместимый с OpenAI)',
+  visionModelLabel: 'Модель зрения',
+  visionModelHint: 'Рекомендуется glm-4.6v (быстро и недорого); glm-4.6v-flash дешевле, glm-4.6v-flashx быстрее.',
+  visionBaseUrlLabel: 'Адрес эндпоинта',
+  visionBaseUrlHint:
+    'Базовый адрес эндпоинта, совместимого с OpenAI (к нему добавляется /chat/completions); меняется вместе с провайдером.',
+  visionApiKeyLabel: 'Ключ API зрения',
+  visionApiKeyHint:
+    'Пустое значение при сохранении удаляет сохранённый ключ и возвращает к переменным окружения (ZHIPU_API_KEY и т. п.) или к .env из interactiveVisionEnvFile.',
+  visionApiKeyPlaceholder: 'Пусто = окружение / .env',
   uninstallCmd: 'dsh plugin --profile {profile} remove dsh-pet',
 };

@@ -300,5 +300,31 @@ export const ja: Record<Key, string> = {
   'motion.turn': '方向転換',
   'motion.move': '移動',
   'motion.action': 'ランダムアクション',
+  interactiveTitle: 'インタラクティブつぶやき（画面読み取り）',
+  interactiveHint:
+    'デスクトップでペットを右クリック →「インタラクティブつぶやき」で開始します。一定間隔で画面を覗き、ビジョンモデルが一言二言つぶやきます（返信なし・表情パックなし）。静かな画面キャプチャはデスクトップモードのみ。Web 側では「デスクトップモードが必要」と表示するだけです。グローバル既定で全ペット（pet pack 含む）に適用されます。',
+  interactiveIntervalLabel: '画面を見る間隔（秒）',
+  interactiveIntervalHint:
+    '5〜3600 秒、既定 30。保存後はデスクトップペットが新しい間隔で再起動します（DSH の再起動は不要）。',
+  interactiveStyleLabel: 'つぶやきのスタイル',
+  interactiveStyleHint:
+    '画面読み取りのつぶやきだけに影響します。soft は会話寄り、sharp は辛口の相棒、persona は人設どおりです。',
+  'interactiveStyle.soft': 'やわらか（既定）',
+  'interactiveStyle.sharp': '辛口の相棒',
+  'interactiveStyle.persona': '人設に完全追従',
+  visionProviderLabel: 'ビジョン提供元',
+  visionProviderHint: '提供元を変えると既定の URL とモデルが自動で入ります（どちらも手で変更可）。',
+  'visionProvider.zhipu': '智譜 GLM',
+  'visionProvider.doubao': '豆包 / Volcengine Ark',
+  'visionProvider.openai': 'OpenAI',
+  'visionProvider.custom': 'OpenAI 互換（自作）',
+  visionModelLabel: 'ビジョンモデル',
+  visionModelHint: 'glm-4.6v 推奨（速くて安い）。もっと安くは glm-4.6v-flash、もっと速くは glm-4.6v-flashx。',
+  visionBaseUrlLabel: 'エンドポイント URL',
+  visionBaseUrlHint: 'OpenAI 互換 API のベース URL（末尾に /chat/completions を付けます）。提供元を変えると自動更新。',
+  visionApiKeyLabel: 'ビジョン API キー',
+  visionApiKeyHint:
+    '空のまま保存すると保存済みキーを消し、環境変数（ZHIPU_API_KEY など）または interactiveVisionEnvFile の .env に戻ります。',
+  visionApiKeyPlaceholder: '空欄なら環境変数 / .env を使用',
   uninstallCmd: 'dsh plugin --profile {profile} remove dsh-pet',
 };

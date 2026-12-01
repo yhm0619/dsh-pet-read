@@ -14,6 +14,12 @@ import type { RouteResult } from '../http.ts';
  */
 export type ResultReason =
   | 'bad-request'
+  // 互动碎碎念：视觉 key 没配（与 provider-missing 区分，提示去设置页）
+  | 'vision-missing'
+  // 互动碎碎念：视觉接口地址 / 模型没配全（配置错，改设置页即可）
+  | 'config-error'
+  // 互动碎碎念：这一轮生成的话与最近说过的太像 → 安静一轮，不是错误
+  | 'duplicate'
   | 'generate-error'
   | 'internal-error'
   | 'invalid-json'

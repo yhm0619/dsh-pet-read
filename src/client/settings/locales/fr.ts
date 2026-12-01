@@ -310,5 +310,33 @@ export const fr: Record<Key, string> = {
   'motion.turn': 'Rotation',
   'motion.move': 'Déplacement',
   'motion.action': 'Action aléatoire',
+  interactiveTitle: 'Bavardage interactif (lecture d’écran)',
+  interactiveHint:
+    'Activez-le dans le menu contextuel du compagnon de bureau → « Bavardage interactif ». Il regarde l’écran de temps en temps et laisse le modèle de vision dire une ou deux phrases (sans réponse, sans mème). Seul le mode bureau peut capturer en silence ; côté web, seul le rappel « mode bureau requis » s’affiche. Valeur globale pour tous les compagnons, pet packs compris.',
+  interactiveIntervalLabel: 'Intervalle d’écran (secondes)',
+  interactiveIntervalHint:
+    '5–3600 s, 30 par défaut. Les compagnons de bureau redémarrent avec le nouvel intervalle après l’enregistrement ; DSH n’a pas besoin d’être relancé.',
+  interactiveStyleLabel: 'Style du bavardage',
+  interactiveStyleHint:
+    'N’affecte que les remarques sur l’écran : soft reste proche de la conversation, sharp est le pote mordant, persona suit la personnalité à la lettre.',
+  'interactiveStyle.soft': 'Doux (par défaut)',
+  'interactiveStyle.sharp': 'Pote mordant',
+  'interactiveStyle.persona': 'Suivre la personnalité',
+  visionProviderLabel: 'Fournisseur de vision',
+  visionProviderHint: 'Changer de fournisseur remplit son URL et son modèle par défaut ; les deux restent modifiables.',
+  'visionProvider.zhipu': 'Zhipu GLM',
+  'visionProvider.doubao': 'Doubao / Volcengine Ark',
+  'visionProvider.openai': 'OpenAI',
+  'visionProvider.custom': 'Personnalisé (compatible OpenAI)',
+  visionModelLabel: 'Modèle de vision',
+  visionModelHint:
+    'glm-4.6v est recommandé (rapide et économique) ; glm-4.6v-flash est moins cher, glm-4.6v-flashx plus rapide.',
+  visionBaseUrlLabel: 'URL du point d’accès',
+  visionBaseUrlHint:
+    'URL de base d’un point d’accès compatible OpenAI (/chat/completions est ajouté) ; elle change avec le fournisseur.',
+  visionApiKeyLabel: 'Clé API de vision',
+  visionApiKeyHint:
+    'Enregistrer vide efface la clé stockée et revient aux variables d’environnement (ZHIPU_API_KEY, etc.) ou au fichier .env d’interactiveVisionEnvFile.',
+  visionApiKeyPlaceholder: 'Vide = environnement / .env',
   uninstallCmd: 'dsh plugin --profile {profile} remove dsh-pet',
 };

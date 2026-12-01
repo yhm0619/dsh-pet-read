@@ -68,6 +68,16 @@ export const GLOBAL_DEFAULT_KEYS = [
   'whisperModel',
   'chatModel',
   'eventsRefreshSec',
+  // 互动碎碎念（识屏吐槽）：视觉接口与节奏是用户级偏好，写一次应对所有宠物（含 pet pack）。
+  // 少一个键，pet pack 里的宠物就拿不到设置页填的 Key，只能靠环境变量。
+  'interactiveIntervalSec',
+  'interactiveMaxChars',
+  'interactiveStyle',
+  'interactiveVisionProvider',
+  'interactiveVisionModel',
+  'interactiveVisionBaseUrl',
+  'interactiveVisionEnvFile',
+  'interactiveVisionApiKey',
 ] as const;
 
 /** 已告警过的 文件:字段（进程内去重：同一问题只告警一次，避免每请求刷屏；重启重置） */

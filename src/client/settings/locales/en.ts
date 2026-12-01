@@ -302,5 +302,32 @@ export const en: Record<Key, string> = {
   'motion.turn': 'Turn',
   'motion.move': 'Move',
   'motion.action': 'Random action',
+  interactiveTitle: 'Interactive chatter (screen reading)',
+  interactiveHint:
+    'Enable it from the desktop pet right-click menu → “Interactive chatter”. It peeks at the screen every so often and lets the vision model say a sentence or two (no reply, no meme). Only desktop mode can capture silently; the web endpoint just says desktop mode is required. Global default: applies to all pets, including pet packs.',
+  interactiveIntervalLabel: 'Screen interval (seconds)',
+  interactiveIntervalHint:
+    '5–3600 s, default 30. Desktop pets restart with the new interval after saving; DSH itself need not restart.',
+  interactiveStyleLabel: 'Interactive style',
+  interactiveStyleHint:
+    'Only affects screen-reading remarks: soft is close to chat; sharp is the roast buddy; persona follows the persona exactly.',
+  'interactiveStyle.soft': 'Soft (default)',
+  'interactiveStyle.sharp': 'Sharp roast buddy',
+  'interactiveStyle.persona': 'Follow persona exactly',
+  visionProviderLabel: 'Vision provider',
+  visionProviderHint: 'Switching provider fills that provider’s default URL and model; both stay editable.',
+  'visionProvider.zhipu': 'Zhipu GLM',
+  'visionProvider.doubao': 'Doubao / Volcengine Ark',
+  'visionProvider.openai': 'OpenAI',
+  'visionProvider.custom': 'Custom OpenAI-compatible',
+  visionModelLabel: 'Vision model',
+  visionModelHint: 'glm-4.6v is recommended (fast and cheap); glm-4.6v-flash is cheaper, glm-4.6v-flashx is faster.',
+  visionBaseUrlLabel: 'Endpoint URL',
+  visionBaseUrlHint:
+    'Base URL of an OpenAI-compatible endpoint (/chat/completions is appended); it changes with the provider.',
+  visionApiKeyLabel: 'Vision API key',
+  visionApiKeyHint:
+    'Save empty to clear the stored key and fall back to environment variables (ZHIPU_API_KEY etc.) or the .env file in interactiveVisionEnvFile.',
+  visionApiKeyPlaceholder: 'Empty = use env / .env',
   uninstallCmd: 'dsh plugin --profile {profile} remove dsh-pet',
 };

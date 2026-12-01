@@ -20,6 +20,7 @@ import { type DialogState, makeDialog } from './settings/dialog.ts';
 import { makeEnvironmentCard } from './settings/environment-card.ts';
 import { makeFontCard } from './settings/font-card.ts';
 import { makeGlobalCard, type GlobalFlagKey, type GlobalFlags } from './settings/global-card.ts';
+import { makeInteractiveCard, type InteractiveValues } from './settings/interactive-card.ts';
 import { makeLoadStatus } from './settings/load-status.ts';
 import { makeModelCard, type ChatFlagKey, type ChatFlagValues, type ModelFieldKey } from './settings/model-card.ts';
 import { makeMobileCard } from './settings/mobile-card.ts';
@@ -77,6 +78,7 @@ export function makePetConfigSection(
   const KindTabs = makeKindTabs({ h, t });
   const PetCard = makePetCard(rt);
   const GlobalCard = makeGlobalCard(rt);
+  const InteractiveCard = makeInteractiveCard(rt);
   const EnvironmentCard = makeEnvironmentCard(rt);
   const VoiceCard = makeVoiceCard(rt, VoicePicker);
   const FontCard = makeFontCard(rt);
@@ -209,6 +211,16 @@ export function makePetConfigSection(
     const [chatMemory, setChatMemory] = useState(10);
     // 对话配图张数上限（全局默认）：初值 20 是内置默认，加载后由成品值覆盖。
     const [chatImageLimit, setChatImageLimit] = useState(20);
+    // 互动碎碎念（全局默认）：间隔 / 风格 / 视觉接口，随「保存」整包写入。
+    // 初值即 assets/config.jsonc 的内置默认；加载成功后由成品值覆盖（Key 是明文回读的）。
+    const [interactive, setInteractive] = useState<InteractiveValues>({
+      intervalSec: 30,
+      style: 'soft',
+      provider: 'zhipu',
+      model: 'glm-4.6v',
+      baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+      apiKey: '',
+    });
     // 头像预览的破缓存版本号：上传成功后换一个，预览才会重新取图（同一 URL 会被浏览器记住）。
     const [avatarVersion, setAvatarVersion] = useState(Date.now());
     // 头像上传中：按钮禁用并换文案，与「保存」的 busy 分开——上传不写配置。
@@ -245,6 +257,15 @@ export function makePetConfigSection(
         if (patch.chatModel !== undefined) setChatModel(patch.chatModel);
         if (patch.chatMemoryRounds !== undefined) setChatMemory(patch.chatMemoryRounds);
         if (patch.chatImageLimit !== undefined) setChatImageLimit(patch.chatImageLimit);
+        // 互动碎碎念：逐字段回填（缺字段就保留当前表单值，和上面同口径）
+        setInteractive((current) => ({
+          intervalSec: patch.interactiveIntervalSec ?? current.intervalSec,
+          style: patch.interactiveStyle ?? current.style,
+          provider: patch.interactiveVisionProvider ?? current.provider,
+          model: patch.interactiveVisionModel ?? current.model,
+          baseUrl: patch.interactiveVisionBaseUrl ?? current.baseUrl,
+          apiKey: patch.interactiveVisionApiKey ?? current.apiKey,
+        }));
       },
       [replace],
     );
@@ -364,6 +385,12 @@ export function makePetConfigSection(
         chatModel,
         chatMemoryRounds: chatMemory,
         chatImageLimit,
+        interactiveIntervalSec: interactive.intervalSec,
+        interactiveStyle: interactive.style,
+        interactiveVisionProvider: interactive.provider,
+        interactiveVisionModel: interactive.model,
+        interactiveVisionBaseUrl: interactive.baseUrl,
+        interactiveVisionApiKey: interactive.apiKey,
         font,
         animationWeights: weights,
       }),
@@ -468,6 +495,11 @@ export function makePetConfigSection(
           onChatImageLimitChange: setChatImageLimit,
           values: chatFlags,
           onFlagChange: setChatFlag,
+        }),
+        h(InteractiveCard, {
+          busy,
+          values: interactive,
+          onChange: (patch: Partial<InteractiveValues>) => setInteractive((current) => ({ ...current, ...patch })),
         }),
         h(PhysicsCard, { busy, physics, onChange: patchPhysics }),
         h(MotionCard, { busy, weights, onChange: setWeights }),

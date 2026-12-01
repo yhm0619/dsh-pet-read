@@ -8,7 +8,8 @@
 //   · 全局默认（本文件是默认值；用户在 main-config.jsonc 里写一次就对**所有宠物**生效，
 //     含 pet/<名>-config.json 定义的种类；种类文件自己写了则覆盖自己那份）：
 //     physics / font / confineToScreen / whisperImageEnabled / chatImageEnabled / chatAnimationEnabled /
-//     chatMemoryRounds / whisperModel / chatModel / eventsRefreshSec
+//     chatMemoryRounds / whisperModel / chatModel / eventsRefreshSec /
+//     interactiveIntervalSec / interactiveMaxChars / interactiveStyle / interactiveVision*（识屏吐槽）
 //   · 条目级（每个条目一份：main 一份、每个种类各一份；种类文件顶层可覆盖）：
 //     whisperPrompt / memes / workStatusTexts / animations / animationWeights
 //   · 只读 main（写了也只认 main 条目那份）：notificationsEnabled / eventsRefreshSec.balance /
@@ -82,6 +83,24 @@
   // 非负整数；**内置默认 20**（27 张的池子只砍掉 7 张，仍能压住每条消息的图 token）；0 = 不限制（全部发）。
   // 只影响对话选图：碎碎念只带抽中的那一张，与本项无关。
   "chatImageLimit": 20,
+  // ===================== 互动碎碎念（看屏幕吐槽；全局默认，所有宠物共用；种类文件顶层可覆盖） =====================
+  // 开启方式：桌面端右键宠物 →「互动碎碎念」。开启后每 interactiveIntervalSec 秒截一次宠物所在屏，
+  // 交给下面配置的**视觉模型**随口说 1~2 句，写进宠物头顶气泡（不回复、不带表情包）。
+  // 只有桌面模式能静默截屏：浏览器端点这一项只会提示需要桌面模式。
+  "interactiveIntervalSec": 30,
+  "interactiveMaxChars": 60,
+  // 互动风格：soft=软萌（接近对话，默认）/ sharp=毒舌搭子 / persona=完全跟随人设
+  "interactiveStyle": "soft",
+  // 视觉服务商：zhipu（智谱 GLM，默认）/ doubao（豆包 / 火山方舟）/ openai / custom（任意 OpenAI 兼容）
+  "interactiveVisionProvider": "zhipu",
+  // 模型名：GLM-4.5V / 4.6V 默认关思考（快）；建议 4.6V，想免费可用 *-flash，想更快可用 *-flashx。
+  "interactiveVisionModel": "glm-4.6v",
+  "interactiveVisionBaseUrl": "https://open.bigmodel.cn/api/paas/v4",
+  // 可选：指向一个本地 .env 文件（KEY=VALUE 形式），从这里读 Key 与模型/地址覆盖值。
+  // 优先级：interactiveVisionApiKey 字段 > 环境变量（ZHIPU_API_KEY 等）> 这个 .env；仓库内不含任何 Key。
+  "interactiveVisionEnvFile": "",
+  // 视觉模型 API Key：设置页可直接填（明文存本机用户配置）；留空 = 回退环境变量 / .env。
+  "interactiveVisionApiKey": "",
   // ===================== 语音：播报（合成）与输入（识别）（全局默认；种类文件 pet/<名>-config.json 顶层可覆盖） =====================
   // 手动播报：右键菜单、斜杠命令触发的碎碎念，以及对话回复，是否用语音念出来。默认关闭——不是所有人都希望桌宠出声。
   // 只影响「说不说」：气泡、记忆与通知都不受影响。对话面板的喇叭按钮是单句点播，随时可点。

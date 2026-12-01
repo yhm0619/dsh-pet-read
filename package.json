@@ -1,7 +1,7 @@
 {
   "name": "dsh-pet",
-  "version": "0.4.9",
-  "description": "吃白饭的蓝色大肥鱼，赖在 DeepSeek Harness 里不走了。平时爱玩魔方、爱吃各种零食、偶尔打个盹，闲不住就在桌面上溜达两圈，被你拖来甩去也照旧赖着；你忙起来它跟着忙前忙后，也会帮你打理余额钱包，闲下来爱碎碎念，还乐意陪你唠两句。",
+  "version": "0.4.9-read.1",
+  "description": "基于 dsh-pet 0.4.9 的互动碎碎念版：桌面端每隔一段时间识屏，用视觉模型在宠物头顶随口吐槽；保留上游全部桌宠能力。",
   "icon": "assets/logo.png",
   "keywords": [
     "dsh",
@@ -14,13 +14,13 @@
     "cordis",
     "react"
   ],
-  "homepage": "https://github.com/PC2005-cloud/dsh-pet#readme",
+  "homepage": "https://github.com/yhm0619/dsh-pet-read#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/PC2005-cloud/dsh-pet.git"
+    "url": "git+https://github.com/yhm0619/dsh-pet-read.git"
   },
   "bugs": {
-    "url": "https://github.com/PC2005-cloud/dsh-pet/issues"
+    "url": "https://github.com/yhm0619/dsh-pet-read/issues"
   },
   "_comment": [
     "=============== dsh-pet 包清单说明 ===============",
@@ -71,7 +71,8 @@
     "assets/logo.png",
     "assets/main-character.png",
     "scripts/ensure-electron.mjs",
-    "cordis.patch.yml"
+    "cordis.patch.yml",
+    "NOTICE"
   ],
   "scripts": {
     "bundle": "tsdown",

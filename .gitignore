@@ -1,0 +1,33 @@
+# ── Node ──
+node_modules/
+.npm-cache/
+npm-debug.log*
+
+# ── 构建中间产物 ──
+*.tsbuildinfo
+temp/
+dist-app/
+
+# ── 本地环境 / 备份 ──
+.env
+.env.*
+*.env
+*.log
+*.bak
+*.tmp
+*.zip
+.tools/
+
+# ── dsh-pet 运行时用户数据（绝不入库；正式位置在 $DSH_HOME/dsh-pet/） ──
+memory.json
+interactive.json
+main-config.json
+main-config.jsonc
+
+# ── IDE / 系统文件 ──
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

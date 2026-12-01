@@ -54,6 +54,13 @@ export interface MainConfigPatch {
   chatModel?: ModelSelection;
   chatMemoryRounds?: number;
   chatImageLimit?: number;
+  /** 互动碎碎念：看屏幕间隔（秒）、风格、视觉接口（全局默认）。 */
+  interactiveIntervalSec?: number;
+  interactiveStyle?: 'soft' | 'sharp' | 'persona';
+  interactiveVisionProvider?: 'zhipu' | 'doubao' | 'openai' | 'custom';
+  interactiveVisionModel?: string;
+  interactiveVisionBaseUrl?: string;
+  interactiveVisionApiKey?: string;
 }
 
 /** 非负有限数才算合法；其余（`NaN`、负数、字符串）一律当作没写。 */
@@ -115,6 +122,23 @@ export function readMainConfig(merged: MergedConfig): MainConfigPatch | null {
   if (rounds !== undefined) patch.chatMemoryRounds = rounds;
   const limit = nonNegative(main.chatImageLimit);
   if (limit !== undefined) patch.chatImageLimit = limit;
+  // 互动碎碎念：只认合法形态（白名单枚举 + 非负数字），脏值留给表单自己的值，不拿坏数据覆盖。
+  const interval = nonNegative(main.interactiveIntervalSec);
+  if (interval !== undefined && interval >= 5 && interval <= 3600) patch.interactiveIntervalSec = interval;
+  if (main.interactiveStyle === 'soft' || main.interactiveStyle === 'sharp' || main.interactiveStyle === 'persona') {
+    patch.interactiveStyle = main.interactiveStyle;
+  }
+  if (
+    main.interactiveVisionProvider === 'zhipu' ||
+    main.interactiveVisionProvider === 'doubao' ||
+    main.interactiveVisionProvider === 'openai' ||
+    main.interactiveVisionProvider === 'custom'
+  ) {
+    patch.interactiveVisionProvider = main.interactiveVisionProvider;
+  }
+  if (typeof main.interactiveVisionModel === 'string') patch.interactiveVisionModel = main.interactiveVisionModel;
+  if (typeof main.interactiveVisionBaseUrl === 'string') patch.interactiveVisionBaseUrl = main.interactiveVisionBaseUrl;
+  if (typeof main.interactiveVisionApiKey === 'string') patch.interactiveVisionApiKey = main.interactiveVisionApiKey;
   // 上界在宿主侧已经把关，这里补一次跨进程读回的判定：脏值只影响显示，不让它流到播放端
   const volume = nonNegative(main.voiceVolume);
   if (volume !== undefined && volume <= 1) patch.voiceVolume = volume;

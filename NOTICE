@@ -1,0 +1,23 @@
+dsh-pet-read
+============
+
+This project is a fork of dsh-pet 0.4.9:
+
+  https://github.com/PC2005-cloud/dsh-pet
+  Copyright (c) 2026 PC2005-cloud
+  Licensed under the MIT License (see LICENSE).
+
+Modifications for the "互动碎碎念" (interactive screen-reading chatter) feature:
+
+  后端：每 N 秒由桌面 Helper 截一帧屏幕，宿主调用 OpenAI 兼容的视觉接口
+  （默认智谱 GLM）生成 1~2 句随口吐槽，写进上游统一的 say 气泡叶子。
+  前端：设置页新增「互动碎碎念」卡片（间隔 / 风格 / 视觉服务商 / 模型 / 地址 / Key），
+  桌面右键菜单新增「互动碎碎念」开关。
+
+  Copyright (c) 2026 yhm0619
+  Licensed under the MIT License.
+
+The upstream project's LICENSE is retained verbatim. No API keys or
+credentials are included in this repository; visual-model keys are read
+from environment variables, a local, git-ignored .env file, or the local
+plugin config at runtime.

@@ -60,6 +60,16 @@ export interface SaveFields {
   chatModel: ModelSelection;
   chatMemoryRounds: number;
   chatImageLimit: number;
+  /** 互动碎碎念：看屏幕间隔（秒，5~3600）。 */
+  interactiveIntervalSec: number;
+  /** 互动碎碎念风格：soft / sharp / persona。 */
+  interactiveStyle: 'soft' | 'sharp' | 'persona';
+  /** 视觉服务商：zhipu / doubao / openai / custom。 */
+  interactiveVisionProvider: 'zhipu' | 'doubao' | 'openai' | 'custom';
+  interactiveVisionModel: string;
+  interactiveVisionBaseUrl: string;
+  /** 视觉模型 API Key：空串 = 清除已保存的那把（回退环境变量 / .env）。 */
+  interactiveVisionApiKey: string;
   font: FontConfig;
   /** 动作频率权重（main 条目）：三项合计 ≤ 100，随机动作是余量。 */
   animationWeights: Weights;
@@ -102,6 +112,12 @@ export function buildSaveBody(fields: SaveFields): Record<string, unknown> {
     chatModel: fields.chatModel,
     chatMemoryRounds: fields.chatMemoryRounds,
     chatImageLimit: fields.chatImageLimit,
+    interactiveIntervalSec: fields.interactiveIntervalSec,
+    interactiveStyle: fields.interactiveStyle,
+    interactiveVisionProvider: fields.interactiveVisionProvider,
+    interactiveVisionModel: fields.interactiveVisionModel,
+    interactiveVisionBaseUrl: fields.interactiveVisionBaseUrl,
+    interactiveVisionApiKey: fields.interactiveVisionApiKey,
     font: fields.font,
     animationWeights: fields.animationWeights,
   };

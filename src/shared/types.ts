@@ -149,6 +149,12 @@ export interface Pet {
   chatAnimationEnabled?: boolean;
   /** 条目级：对话配图张数上限（非负整数，0 = 不限制）。只截「交给模型的清单」，不截碎碎念抽图。 */
   chatImageLimit?: number;
+  /** 全局默认：互动碎碎念（识屏吐槽）的截图间隔（秒）：桌面 Helper 按它排定时器。 */
+  interactiveIntervalSec?: number;
+  /** 全局默认：互动碎碎念单句的字数上限（气泡装不下两句长文案）。 */
+  interactiveMaxChars?: number;
+  /** 全局默认：互动碎碎念的风格（soft / sharp / persona）；只影响识屏吐槽，不影响对话。 */
+  interactiveStyle?: 'soft' | 'sharp' | 'persona';
 }
 
 /** 一处「服务商 + 模型」选择（config.jsonc 的 whisperModel / chatModel 段）。

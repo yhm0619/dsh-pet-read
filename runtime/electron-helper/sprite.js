@@ -93,6 +93,13 @@ class PetSprite {
     this.assetRoot = pet.assetRoot || pet.id;
     this.assetBase = BASE + '/thumb/' + encodeURIComponent(this.assetRoot) + '/';
 
+    // 互动碎碎念（可选模式）：开启后按配置的 interactiveIntervalSec 截屏 → 宿主识屏 → 头顶气泡。
+    // 不持久化：Helper 重启（改配置 / 重载）就回到关闭，用户重新右键开启即可。
+    this.chatInteractiveOn = false;
+    this.chatInteractiveTimer = null;
+    this.chatInteractiveBusy = false;
+    this.chatInteractiveErrShown = false;
+
     this.initPlayback(pet);
     this.initMotion();
     this.initPanels();
@@ -107,6 +114,9 @@ class PetSprite {
     this.inputRegionElements.clear();
     if (this.bubbleTimer !== null) window.clearTimeout(this.bubbleTimer);
     if (this.whisperTimer !== null) window.clearTimeout(this.whisperTimer);
+    // 识屏循环随窗口一起停：先关开关再清定时器，避免清理期间 tick 又把自己排回来
+    this.chatInteractiveOn = false;
+    if (this.chatInteractiveTimer !== null) window.clearTimeout(this.chatInteractiveTimer);
     if (this.workTimer !== null) window.clearTimeout(this.workTimer);
     if (this.chatMount) {
       this.chatMount.close();

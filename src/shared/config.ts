@@ -46,6 +46,11 @@ export function flattenConfigPets(merged: Record<string, Record<string, unknown>
         chatImageEnabled: conf.chatImageEnabled as boolean | undefined,
         chatAnimationEnabled: conf.chatAnimationEnabled as boolean | undefined,
         chatImageLimit: conf.chatImageLimit as number | undefined,
+        // 互动碎碎念：间隔由桌面 Helper 的定时器读（改配置后 Helper 重启才会重建定时器）；
+        // 风格与视觉接口只有宿主用得到，不进渲染层。
+        interactiveIntervalSec: conf.interactiveIntervalSec as number | undefined,
+        interactiveMaxChars: conf.interactiveMaxChars as number | undefined,
+        interactiveStyle: conf.interactiveStyle as Pet['interactiveStyle'] | undefined,
         assetRoot: entry,
         extra: entry !== 'main',
       });

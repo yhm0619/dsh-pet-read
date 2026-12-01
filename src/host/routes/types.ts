@@ -11,6 +11,7 @@ import type { ConfigPaths } from '../config.ts';
 import type { EnvironmentFacts } from '../environment.ts';
 import type { RouteResult } from '../http.ts';
 import type { PetImageRef } from '../image-attachment.ts';
+import type { InteractiveService } from '../interactive/index.ts';
 import type { LockStore } from '../lock.ts';
 import type { FileLogger } from '../log-file.ts';
 import type { MenuRegistry } from '../menu.ts';
@@ -161,6 +162,8 @@ export interface PetRouteDeps {
   readonly userRootFor: (ext: string) => string;
   /** 包内动画目录（按扩展名）。 */
   readonly assetRootFor: (ext: string) => string;
+  /** 互动碎碎念：一次「截图 → 视觉模型 → 写气泡」的编排（串行、去重、记录都在这层之后）。 */
+  readonly interactive: InteractiveService;
   /** 语音合成服务（校验、排队、缓存与上游调用都在里面）。 */
   readonly voice: VoiceService;
   /** 语音识别服务（音频转文字；宿主没启用语音输入时由它自己回 unsupported）。 */

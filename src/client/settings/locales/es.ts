@@ -309,5 +309,33 @@ export const es: Record<Key, string> = {
   'motion.turn': 'Giro',
   'motion.move': 'Movimiento',
   'motion.action': 'Acción aleatoria',
+  interactiveTitle: 'Charla interactiva (leer pantalla)',
+  interactiveHint:
+    'Actívala en el menú contextual de la mascota de escritorio → «Charla interactiva». Mira la pantalla cada cierto tiempo y deja que el modelo de visión diga una o dos frases (sin responder, sin meme). Solo el modo escritorio puede capturar en silencio; en la web solo se avisa de que hace falta el modo escritorio. Valor global para todas las mascotas, incluidos los pet packs.',
+  interactiveIntervalLabel: 'Intervalo de pantalla (segundos)',
+  interactiveIntervalHint:
+    '5–3600 s, por defecto 30. Las mascotas de escritorio se reinician con el nuevo intervalo al guardar; DSH no hace falta reiniciarlo.',
+  interactiveStyleLabel: 'Estilo de la charla',
+  interactiveStyleHint:
+    'Solo afecta a los comentarios de pantalla: soft se acerca a la conversación, sharp es el colega sarcástico, persona sigue la personalidad al pie de la letra.',
+  'interactiveStyle.soft': 'Suave (por defecto)',
+  'interactiveStyle.sharp': 'Colega sarcástico',
+  'interactiveStyle.persona': 'Seguir la personalidad',
+  visionProviderLabel: 'Proveedor de visión',
+  visionProviderHint: 'Al cambiar de proveedor se rellenan su URL y modelo por defecto; ambos siguen siendo editables.',
+  'visionProvider.zhipu': 'Zhipu GLM',
+  'visionProvider.doubao': 'Doubao / Volcengine Ark',
+  'visionProvider.openai': 'OpenAI',
+  'visionProvider.custom': 'Personalizado (compatible con OpenAI)',
+  visionModelLabel: 'Modelo de visión',
+  visionModelHint:
+    'Se recomienda glm-4.6v (rápido y barato); glm-4.6v-flash es más barato y glm-4.6v-flashx más rápido.',
+  visionBaseUrlLabel: 'URL del endpoint',
+  visionBaseUrlHint:
+    'URL base de un endpoint compatible con OpenAI (se añade /chat/completions); cambia con el proveedor.',
+  visionApiKeyLabel: 'Clave API de visión',
+  visionApiKeyHint:
+    'Guardar vacío borra la clave guardada y vuelve a las variables de entorno (ZHIPU_API_KEY, etc.) o al .env de interactiveVisionEnvFile.',
+  visionApiKeyPlaceholder: 'Vacío = usar entorno / .env',
   uninstallCmd: 'dsh plugin --profile {profile} remove dsh-pet',
 };

@@ -21,6 +21,8 @@ export interface MenuLeaf {
     | 'show-balance'
     | 'show-environment'
     | 'whisper'
+    // 开 / 关互动碎碎念（桌面端识屏吐槽）：只有桌面 Helper 有静默截屏能力
+    | 'whisper-interactive'
     | 'chat'
     | 'todo'
     | 'home'

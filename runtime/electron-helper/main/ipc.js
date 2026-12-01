@@ -197,7 +197,34 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
     const thumbnail = source.thumbnail;
     const { width, height } = thumbnail.getSize();
     const data = thumbnail.toJPEG(85).toString('base64');
-    return { mediaType: 'image/jpeg', data, width, height, bytes: Math.floor((data.length * 3) / 4) };
+    // 粗略画面指纹：去掉底部 20%（任务栏 / 时钟 / 自己冒的气泡），缩到 16×9 做均值哈希。
+    // 目的不是精确比对，而是判断「屏幕是不是长时间没明显变化」——宿主据此判「发呆 / 看入神」。
+    // 算不出来就回空串：宿主按「没有指纹」处理，只是少一条发呆判定，不影响识屏。
+    let sceneHash = '';
+    try {
+      const full = thumbnail.getSize();
+      const cropped = thumbnail.crop({
+        x: 0,
+        y: 0,
+        width: Math.max(1, full.width),
+        height: Math.max(1, Math.floor(full.height * 0.8)),
+      });
+      const small = cropped.resize({ width: 16, height: 9, quality: 'good' });
+      const bmp = small.toBitmap();
+      const lums = [];
+      let sum = 0;
+      // toBitmap 是 BGRA：亮度按 B/G/R 三通道加权（与 0.3.8 的识屏指纹同一套算法，阈值可直接沿用）。
+      for (let i = 0; i + 3 < bmp.length; i += 4) {
+        const lum = bmp[i] * 0.114 + bmp[i + 1] * 0.587 + bmp[i + 2] * 0.299;
+        lums.push(lum);
+        sum += lum;
+      }
+      const avg = lums.length ? sum / lums.length : 0;
+      sceneHash = lums.map((v) => (v >= avg ? '1' : '0')).join('');
+    } catch {
+      sceneHash = '';
+    }
+    return { mediaType: 'image/jpeg', data, width, height, bytes: Math.floor((data.length * 3) / 4), sceneHash };
   });
 }
 

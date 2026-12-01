@@ -304,5 +304,33 @@ export const pt: Record<Key, string> = {
   'motion.turn': 'Giro',
   'motion.move': 'Movimento',
   'motion.action': 'Ação aleatória',
+  interactiveTitle: 'Conversa interativa (ler o ecrã)',
+  interactiveHint:
+    'Ativa no menu de contexto do mascote de ambiente de trabalho → «Conversa interativa». Espreita o ecrã de vez em quando e deixa o modelo de visão dizer uma ou duas frases (sem resposta, sem meme). Só o modo de ambiente de trabalho captura em silêncio; na web só aparece o aviso de que é preciso esse modo. Valor global para todos os mascotes, incluindo pet packs.',
+  interactiveIntervalLabel: 'Intervalo de ecrã (segundos)',
+  interactiveIntervalHint:
+    '5–3600 s, predefinido 30. Os mascotes de ambiente de trabalho reiniciam com o novo intervalo após guardar; o DSH não precisa de reiniciar.',
+  interactiveStyleLabel: 'Estilo da conversa',
+  interactiveStyleHint:
+    'Só afeta os comentários do ecrã: soft aproxima-se da conversa, sharp é o companheiro mordaz, persona segue a personalidade à risca.',
+  'interactiveStyle.soft': 'Suave (predefinido)',
+  'interactiveStyle.sharp': 'Companheiro mordaz',
+  'interactiveStyle.persona': 'Seguir a personalidade',
+  visionProviderLabel: 'Fornecedor de visão',
+  visionProviderHint: 'Trocar de fornecedor preenche o URL e o modelo predefinidos; ambos continuam editáveis.',
+  'visionProvider.zhipu': 'Zhipu GLM',
+  'visionProvider.doubao': 'Doubao / Volcengine Ark',
+  'visionProvider.openai': 'OpenAI',
+  'visionProvider.custom': 'Personalizado (compatível com OpenAI)',
+  visionModelLabel: 'Modelo de visão',
+  visionModelHint:
+    'recomenda-se glm-4.6v (rápido e barato); glm-4.6v-flash é mais barato e glm-4.6v-flashx mais rápido.',
+  visionBaseUrlLabel: 'URL do endpoint',
+  visionBaseUrlHint:
+    'URL base de um endpoint compatível com OpenAI (/chat/completions é acrescentado); muda com o fornecedor.',
+  visionApiKeyLabel: 'Chave API de visão',
+  visionApiKeyHint:
+    'Guardar vazio apaga a chave guardada e volta às variáveis de ambiente (ZHIPU_API_KEY, etc.) ou ao .env de interactiveVisionEnvFile.',
+  visionApiKeyPlaceholder: 'Vazio = usar ambiente / .env',
   uninstallCmd: 'dsh plugin --profile {profile} remove dsh-pet',
 };

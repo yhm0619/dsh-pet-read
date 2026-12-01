@@ -6,6 +6,7 @@
  * @module dsh-pet/src/host/config/validate
  */
 import { FONT_SIZE_MAX, FONT_SIZE_MIN } from '../../shared/fonts.ts';
+import { isVisionProvider } from '../interactive/comment.ts';
 import { VOICE_ID_PATTERN } from '../voice/types.ts';
 import { FONT_FAMILY_SET } from './constants.ts';
 
@@ -213,6 +214,33 @@ export function topFieldValid(key: string, value: unknown): boolean {
       // 天气城市覆盖：空串合法（= 跟随 IP 自动定位），所以不判非空；
       // 只限长度——再长不可能是个地名，而地名能不能查到是上游的事，不该在这里预判
       return typeof value === 'string' && value.trim().length <= ENVIRONMENT_CITY_MAX_LENGTH;
+    // ===== 互动碎碎念（识屏吐槽）：节奏、风格与视觉接口 =====
+    case 'interactiveIntervalSec': {
+      // 看屏幕间隔：5~3600 秒。太短会连发视觉请求（费钱且像骚扰），太长就失去「随口一看」的意义。
+      const n = Number(value);
+      return Number.isFinite(n) && n >= 5 && n <= 3600;
+    }
+    case 'interactiveMaxChars': {
+      // 气泡能装的字数上限：10~200；超出范围即非法（不夹取，读取侧回落默认）
+      const n = Number(value);
+      return Number.isFinite(n) && n >= 10 && n <= 200;
+    }
+    case 'interactiveStyle':
+      return value === 'soft' || value === 'sharp' || value === 'persona';
+    case 'interactiveVisionModel':
+      // 模型名只验非空：能不能用是上游的事，配错时响应会说清楚
+      return typeof value === 'string' && value.trim().length > 0;
+    case 'interactiveVisionProvider':
+      return isVisionProvider(value);
+    case 'interactiveVisionBaseUrl':
+      // 必须是 http(s) 绝对地址：自定义 OpenAI 兼容端点也只走这两种 scheme
+      return typeof value === 'string' && /^https?:\/\//.test(value.trim());
+    case 'interactiveVisionEnvFile':
+      // .env 路径：空串合法（= 不读文件）；不校验存在性——读不到只是与「没配 Key」同一结果
+      return typeof value === 'string';
+    case 'interactiveVisionApiKey':
+      // 空串合法（= 清除已保存的 Key，回退环境变量）；只限长度
+      return typeof value === 'string' && value.length <= 512;
     case 'chatImageEnabled':
       return typeof value === 'boolean';
     case 'chatAnimationEnabled':

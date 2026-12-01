@@ -1,12 +1,12 @@
 /**
- * 任务详情文案的生命周期回归（issue #59）—— 在 **handler 层**跑真实事件序列，断言 `/work-status` 快照。
+ * 任务详情文案的生命周期回归（issue #59）—— 在 handler 层跑真实事件序列，断言 `/work-status` 快照。
  *
  * 为什么单独有这一层：`currentTaskFromTodo` / `WorkStatusStore` 的单测只能证明"纯逻辑算得对"，
- * 而 issue #59 的两个现场症状都出在**事件序列 + 生命周期**上：
- *   ① 分阶段任务里文案不随进度走（多个 in_progress 时取了第一个）；
- *   ② 任务结束、之后开一段完全无关的对话，气泡仍挂着旧文案（task 曾是全局粘性字段）。
+ * 而现场症状都出在事件序列 + 生命周期上：
+ *   ① 分阶段任务里文案必须随进度走（多个 in_progress 时取最后一个）；
+ *   ② 任务结束、之后开一段完全无关的对话，气泡必须不挂旧文案（task 不能是全局粘性字段）。
  * 因此这里用最小 ctx 桩把插件真跑起来（与 routes.test.ts 同一套桩思路），发一串真事件，再 GET 端点
- * 读快照——修坏了就会在这条测试上响。每个用例都 apply() 一个**全新实例**，避免用例之间互相影响。
+ * 读快照——修坏了就会在这条测试上响。每个用例都 apply() 一个全新实例，避免用例之间互相影响。
  *
  * 跑法：node --experimental-strip-types --test src/host/work-status-lifecycle.test.ts
  */
@@ -152,6 +152,133 @@ const TODO = (seq: number, ...items: Array<[string, string]>): Record<string, un
   data: { todos: items.map(([status, content]) => ({ status, content })) },
 });
 
+const DETAILED_CALL = (seq: number, callId: string | undefined, file: string): Record<string, unknown> => ({
+  type: 'tool/call',
+  seq,
+  data: { name: 'read', callId, arguments: JSON.stringify({ file_path: file }) },
+});
+/** 结果事件的调用标识在 `message.source.callId`（`ToolMessageSource` 必带），`toolCallId` 同时存一份。 */
+const TOOL_RESULT = (seq: number, callId?: string): Record<string, unknown> => ({
+  type: 'tool/result',
+  seq,
+  data: { message: { role: 'tool', source: { kind: 'tool', callId }, toolCallId: callId } },
+});
+
+describe('并行工具的详情与调用对应', () => {
+  test('无详情工具返回时保留仍在执行的文件操作，全部结束后恢复最新 todo', async (t) => {
+    let now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    const h = setup();
+    t.after(h.dispose);
+    h.emit('s', TURN_START(1));
+    h.emit('s', TODO(2, ['in_progress', '原清单']));
+    h.emit('s', DETAILED_CALL(3, 'read-A', 'active.ts'));
+    h.emit('s', { type: 'tool/call', seq: 4, data: { name: 'get_goal', callId: 'goal-B', arguments: '{}' } });
+    now += 6000; // 越过原有档位缓冲，直接验证最终可见状态
+    h.emit('s', TOOL_RESULT(5, 'goal-B'));
+    assert.equal((await h.snapshot()).state, 'working', '无详情工具结束不该结束工作档');
+    assert.match((await h.snapshot()).task ?? '', /active\.ts/, '仍在跑的文件操作应留在气泡上');
+    h.emit('s', TODO(6, ['in_progress', '最新清单']));
+    assert.match((await h.snapshot()).task ?? '', /active\.ts/, 'todo 不该盖掉仍在跑的详情');
+    now += 6000;
+    h.emit('s', TOOL_RESULT(7, 'read-A'));
+    assert.deepEqual(
+      await h.snapshot(),
+      { state: 'result', task: '最新清单', sessionId: 's' },
+      '全部结束后应回落到最新 todo',
+    );
+  });
+
+  test('最后开始的工具先完成时，立即显示另一项仍在执行的操作', async (t) => {
+    const h = setup();
+    t.after(h.dispose);
+    h.emit('s', TURN_START(1));
+    h.emit('s', DETAILED_CALL(2, 'read-A', 'active.ts'));
+    h.emit('s', DETAILED_CALL(3, 'read-B', 'finished.ts'));
+    h.emit('s', TOOL_RESULT(4, 'read-B'));
+    assert.equal((await h.snapshot()).state, 'working', '还有活没完应保持工作档');
+    assert.match((await h.snapshot()).task ?? '', /active\.ts/, '气泡不该继续显示已完成的那个操作');
+  });
+
+  test('先开始的工具先完成时，剩余操作继续显示工作状态', async (t) => {
+    let now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    const h = setup();
+    t.after(h.dispose);
+    h.emit('s', TURN_START(1));
+    h.emit('s', DETAILED_CALL(2, 'read-A', 'finished.ts'));
+    h.emit('s', DETAILED_CALL(3, 'read-B', 'active.ts'));
+    now += 6000;
+    h.emit('s', TOOL_RESULT(4, 'read-A'));
+    assert.equal((await h.snapshot()).state, 'working', '先完成一个不代表全部结束');
+    assert.match((await h.snapshot()).task ?? '', /active\.ts/, '应切到仍在执行的那一项');
+  });
+
+  test('未知和重复结果不能移除其他调用的详情', async (t) => {
+    let now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    const h = setup();
+    t.after(h.dispose);
+    h.emit('s', TURN_START(1));
+    h.emit('s', DETAILED_CALL(2, 'read-A', 'finished.ts'));
+    h.emit('s', DETAILED_CALL(3, 'read-B', 'active.ts'));
+    h.emit('s', TOOL_RESULT(4, 'read-A'));
+    now += 6000;
+    for (const [seq, id] of [
+      [5, 'read-A'],
+      [6, 'unknown'],
+    ] as const) {
+      h.emit('s', TOOL_RESULT(seq, id));
+      assert.equal((await h.snapshot()).state, 'working', `${id} 是重复或未知结果，不该结束工作档`);
+      assert.match((await h.snapshot()).task ?? '', /active\.ts/, `${id} 不该移除别的调用的详情`);
+    }
+  });
+
+  test('不同会话可以使用相同的调用标识', async (t) => {
+    const h = setup();
+    t.after(h.dispose);
+    h.emit('a', TURN_START(1));
+    h.emit('a', DETAILED_CALL(2, 'same-id', 'first.ts'));
+    h.emit('b', TURN_START(3));
+    h.emit('b', DETAILED_CALL(4, 'same-id', 'second.ts'));
+    h.emit('b', TOOL_RESULT(5, 'same-id'));
+    assert.equal((await h.snapshot()).state, 'working', 'b 会话还有活，不应回落到完成档');
+    assert.match((await h.snapshot()).task ?? '', /first\.ts/, 'a 会话的详情不该被 b 的同名标识删掉');
+  });
+
+  for (const interrupted of [false, true]) {
+    test(`${interrupted ? '回合中断后' : '新回合开始时'}清理上一轮未完成的工具`, async (t) => {
+      let now = Date.now();
+      t.mock.method(Date, 'now', () => now);
+      const h = setup();
+      t.after(h.dispose);
+      h.emit('s', TURN_START(1));
+      h.emit('s', DETAILED_CALL(2, 'old', 'old.ts'));
+      if (interrupted) h.emit('s', TURN_END(3, 'aborted'));
+      h.emit('s', TURN_START(4));
+      h.emit('s', DETAILED_CALL(5, 'new', 'new.ts'));
+      now += 6000;
+      h.emit('s', TOOL_RESULT(6, 'new'));
+      assert.deepEqual(
+        await h.snapshot(),
+        { state: 'result', task: null, sessionId: 's' },
+        '上一轮未完成的条目不该被带到这一轮',
+      );
+    });
+  }
+
+  test('缺少调用标识的结果只释放无标识调用，不影响已识别的工具', async (t) => {
+    const h = setup();
+    t.after(h.dispose);
+    h.emit('s', TURN_START(1));
+    h.emit('s', DETAILED_CALL(2, 'identified', 'active.ts'));
+    h.emit('s', DETAILED_CALL(3, undefined, 'anonymous.ts'));
+    h.emit('s', TOOL_RESULT(4));
+    assert.equal((await h.snapshot()).state, 'working', '已识别的调用仍在跑，应保持工作档');
+    assert.match((await h.snapshot()).task ?? '', /active\.ts/, '缺标识的结果不该删掉具名调用的详情');
+  });
+});
+
 describe('任务文案生命周期 —— 现场场景 1：分阶段任务', () => {
   test('文案随当前进行中的步骤走：多个 in_progress 时取最后一个', async (t) => {
     const h = setup();
@@ -165,7 +292,7 @@ describe('任务文案生命周期 —— 现场场景 1：分阶段任务', () 
     h.emit('s1', TODO(2, ['in_progress', '正在执行 phase1']));
     assert.equal((await h.snapshot()).task, '正在执行 phase1');
 
-    // agent 把 phase2 也标成 in_progress 却没收回 phase1：旧实现取第一个 → 永远停在 phase1
+    // agent 把 phase2 也标成 in_progress 却没收回 phase1：必须取最后一个进行中的步骤
     h.emit('s1', TODO(3, ['in_progress', '正在执行 phase1'], ['in_progress', '正在执行 phase2']));
     assert.equal((await h.snapshot()).task, '正在执行 phase2');
 

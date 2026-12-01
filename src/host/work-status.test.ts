@@ -2,7 +2,7 @@
  * host 工作状态纯逻辑单元测试 —— 钉住两件事：
  *   ① 「goal 自动续跑轮的中间轮 turn/end completed 不判成功」：
  *      中间轮 → result（不庆祝）；收尾轮 complete → success / blocked → error；非 goal 轮原行为不变。
- *   ② 任务详情文案与按会话聚合（issue #59）：多个 in_progress 取**最后**一个、清单全完成 → null、
+ *   ② 任务详情文案与按会话聚合（issue #59）：多个 in_progress 取最后一个、清单全完成 → null、
  *      超长按码点截断；WorkStatusStore 的 task 挂在会话条目上，展示时与 state 同源同会话，
  *      条目一清文案就消失（"任务结束后永久残留"的根治点）。
  *
@@ -77,7 +77,7 @@ describe('reduceWorkStatus —— 带 turn 上下文的事件压缩', () => {
   test('其它 turn/end reason 不受影响：error / blocked / aborted', () => {
     assert.equal(reduceWorkStatus({ type: 'turn/end', data: { reason: { kind: 'error' } } }), 'error');
     assert.equal(reduceWorkStatus({ type: 'turn/end', data: { reason: { kind: 'max-tokens' } } }), 'error');
-    assert.equal(reduceWorkStatus({ type: 'turn/end', data: { reason: { kind: 'blocked' } } }), 'waiting');
+    assert.equal(reduceWorkStatus({ type: 'turn/end', data: { reason: { kind: 'blocked' } } }), null);
     // aborted → null：调用方清理会话回空闲（既有语义不回退）
     assert.equal(reduceWorkStatus({ type: 'turn/end', data: { reason: { kind: 'aborted' } } }), null);
   });
@@ -158,6 +158,17 @@ describe('WorkStatusStore —— 按会话聚合与展示（issue #59）', () =>
       { state: s.snapshot().state, task: s.snapshot().task },
       { state: 'working', task: '正在执行 phase1' },
     );
+  });
+
+  test('快照带上当前展示会话的 sessionId；空闲为 null', () => {
+    const s = new WorkStatusStore();
+    assert.equal(s.snapshot().sessionId, null);
+    s.setState('alpha', 'thinking', 1);
+    assert.equal(s.snapshot().sessionId, 'alpha');
+    s.setState('beta', 'waiting', 2); // waiting(60) > thinking(30) → 换展示会话
+    assert.equal(s.snapshot().sessionId, 'beta', '换展示会话时 id 必须一起换，否则点击会跳错');
+    s.clear('beta');
+    assert.equal(s.snapshot().sessionId, 'alpha', '退回上一条会话时 id 也要回来');
   });
 
   test('无活动条目的会话写 task 不生效（不会制造幽灵文案）', () => {

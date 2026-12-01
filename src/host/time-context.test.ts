@@ -1,32 +1,20 @@
 /**
  * 时间背景单元测试 —— 钉住注入 system 末尾的那一行文字：
- *  - 时段划分：0–23 点逐时映射（凌晨 0-4 / 清晨 5-6 / 早上 7-8 / 上午 9-10 / 中午 11-12 /
- *    下午 13-16 / 傍晚 17-18 / 晚上 19-22 / 深夜 23），含分钟边界不越档（04:59 仍凌晨、05:00 进清晨）；
- *  - 工作日 / 周末：周六周日 = 周末，与余额低谷判定同一口径；
- *  - 整行格式：不补零的月日 + 补零的时分 + 星期 + 时段 + 工作日或周末 + 可选节日从句 + **克制的引导语**；
- *  - 节日窗口：节前「快要过X了」/「明天就是X」、当天「今天是X」、
- *    **节期内**「还在X假期里」/「X假期最后一天了」（按各节日自己的 span）、
- *    节后「X刚过完」/「X这么快就过完了」（按各自的 after）；
- *  - 节日长度个性化：元旦/端午/清明/劳动节各 3 天、中秋 3 天、国庆 7 天、春节 15 天（除夕→正月十五）；
- *  - 假期区间：寒假 30 天、暑假 60 天；
- *  - **优先级 = PRIORITY 数组顺序（靠前的先说话）**：本文件逐条钉住几个真实冲突日的归属——
- *    2/14 情人节、2/16 除夕、3/3 元宵、4/1 愚人节、5/4 青年节、7/1 暑假、8/19 七夕、12/31 跨年夜；
- *  - 农历：春节/除夕/元宵/端午/中秋/腊八按 ICU 换算命中；**闰月不误判**（2028 闰五月初五不算端午）；
- *  - 非法 Date → 空串（调用方据此整行不加，绝不产出「NaN年NaN月」）。
- *
- * 日期期待值均有依据：农历日期经 ICU 换算，并抽样用天文朔与香港天文台对照表核对（见 time-context.ts
- * 头部对 ICU 边界精度的说明）。日期一律用 `new Date(y, m, d, h, min)` 的**本地时间**构造，与实现读本地
- * 字段同一口径，因此断言不随运行机器的时区变化。
- *
- * 未覆盖：ICU 不可用/退化时的降级分支（需要替换全局 Intl 才能构造，且模块内的格式器有惰性缓存，
- * 测试里改写全局状态会与其它用例相互干扰）——该分支靠代码审查保证，不在此处假装测过。
- *
- * 跑法：node --experimental-strip-types --test src/host/time-context.test.ts
+ *  - 时段 0–23 逐时映射（凌晨 0-4 / 清晨 5-6 / 早上 7-8 / 上午 9-10 / 中午 11-12 / 下午 13-16 / 傍晚 17-18 /
+ *    晚上 19-22 / 深夜 23），分钟边界不越档（04:59 仍凌晨、05:00 进清晨）；
+ *  - 整行 = 不补零月日 + 补零时分 + 星期 + 时段 + 周末/工作日（周六周日，与余额低谷同口径）+ 可选节日从句 + 克制的引导语；
+ *  - 节日从句：节前「快要过X了」/「明天就是X」、当天「今天是X」、节期内「还在X假期里」/「X假期最后一天了」、
+ *    节后「X刚过完」/「X这么快就过完了」，各按自己的 span / after；
+ *  - 长度：元旦/端午/清明/劳动节/中秋各 3 天、国庆 7 天、春节 15 天（除夕→正月十五），寒假 30 天、暑假 60 天；
+ *  - 一天命中多个节日时按 PRIORITY 数组顺序取靠前者：2/14、2/16 除夕、3/3 元宵、4/1、5/4、7/1 暑假、8/19 七夕、
+ *    12/31 跨年夜均有用例；农历按 ICU 换算，闰月不误判（2028 闰五月初五非端午）；
+ *  - 非法 Date → 空串（绝不产出「NaN年NaN月」）；日期用 `new Date(y, m, d, h, min)` 本地时间构造，断言不随运行机器时区变化。
+ *  - ICU 降级分支未覆盖（需替换全局 Intl，会干扰其它用例）；跑法：node --experimental-strip-types --test src/host/time-context.test.ts
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { dayKindOf, timeContextOf, timeSlotOf, type TimeSlot } from './time-context.ts';
+import { dayKindOf, historyStampOf, timeContextOf, timeSlotOf, type TimeSlot } from './time-context.ts';
 
 /** 0–23 点逐时期望时段（改划分口径时必须同步这里，否则测试红） */
 const EXPECTED_BY_HOUR: TimeSlot[] = [
@@ -344,5 +332,86 @@ describe('节日 —— 优先级＝数组顺序（靠前的先说话）', () =>
 
   test('暑假压过纪念日：7/1 既是建党节又是暑假首日，说暑假', () => {
     assertClause(new Date(2026, 6, 1, 12, 0), '暑假开始了');
+  });
+});
+
+describe('historyStampOf —— 历史消息的时间前缀', () => {
+  test('同年：月日不补零、时分补零', () => {
+    const at = new Date(2026, 9, 31, 22, 53).getTime();
+    assert.equal(historyStampOf(at, new Date(2026, 10, 2, 0, 52)), '10月31日 22:53');
+  });
+
+  test('个位数时/分补零：09:05 不能写成 9:5', () => {
+    const at = new Date(2026, 10, 2, 9, 5).getTime();
+    assert.equal(historyStampOf(at, new Date(2026, 10, 2, 9, 5)), '11月2日 09:05');
+  });
+
+  test('跨年：带上年份，消掉“哪一年”的歧义', () => {
+    const at = new Date(2025, 11, 31, 23, 59).getTime();
+    assert.equal(historyStampOf(at, new Date(2026, 0, 1, 0, 30)), '2025年12月31日 23:59');
+  });
+
+  test('ts 非法（NaN / 越界）→ 空串，调用方据此不发前缀', () => {
+    assert.equal(historyStampOf(Number.NaN, new Date(2026, 10, 2)), '');
+    assert.equal(historyStampOf(Number.POSITIVE_INFINITY, new Date(2026, 10, 2)), '');
+  });
+
+  test('now 非法 → 空串（没有“现在”就无法判断是否跨年）', () => {
+    assert.equal(historyStampOf(new Date(2026, 9, 31).getTime(), new Date('nope')), '');
+  });
+});
+
+describe('timeContextOf —— 环境行（城市与天气）', () => {
+  /** 2026-11-11 星期三 20:50：工作日 + 晚上，落在断言的稳定区间里 */
+  const EVENING = new Date(2026, 10, 11, 20, 50);
+  const WEATHER = { summary: '阴', temperatureC: 13.1, apparentC: 12.9, humidityPercent: 84, windKph: 2 };
+
+  test('不传 env：不带地点、不带天气，句尾也不提天气', () => {
+    const text = timeContextOf(EVENING);
+    assert.ok(!text.includes('你在'), '不该出现地点');
+    assert.ok(!text.includes('外面'), '不该出现天气');
+    assert.ok(text.endsWith('也别句句都提节日——多数时候正常说话就好，真贴切时才顺口带一句。'));
+  });
+
+  test('只给城市：地点在最前，没有天气就写“没查到”的交代', () => {
+    const text = timeContextOf(EVENING, { city: '南昌市' });
+    assert.ok(text.startsWith('【当下】你在南昌市（按网络粗估，不一定准），现在是'));
+    assert.ok(text.includes('工作日，外面的天气这次没查到，主人问起就说不知道、别编。'), `实际：${text}`);
+    assert.ok(text.includes('也别句句都提节日或天气'));
+  });
+
+  test('省 + 市：连写成“江西省南昌市”', () => {
+    const text = timeContextOf(EVENING, { region: '江西省', city: '南昌市' });
+    assert.ok(text.startsWith('【当下】你在江西省南昌市（按网络粗估，不一定准），现在是'), `实际：${text}`);
+  });
+
+  test('省市互相包含：只留带后缀的那个，不写成“北京市北京”', () => {
+    const text = timeContextOf(EVENING, { region: '北京市', city: '北京' });
+    assert.ok(text.startsWith('【当下】你在北京市（按网络粗估，不一定准），现在是'), `实际：${text}`);
+  });
+
+  test('拉丁文地名之间补一个空格', () => {
+    const text = timeContextOf(EVENING, { region: 'Jiangxi', city: 'Nanchang' });
+    assert.ok(text.startsWith('【当下】你在Jiangxi Nanchang（按网络粗估，不一定准），现在是'), `实际：${text}`);
+  });
+
+  test('城市与天气都有：天气接在工作日后面', () => {
+    const text = timeContextOf(EVENING, { region: '江西省', city: '南昌市', weather: WEATHER });
+    assert.ok(text.includes('工作日，外面阴，气温 13.1°C，体感 12.9°C，湿度 84%，风速 2 km/h。'), `实际：${text}`);
+  });
+
+  test('只有天气没有城市：省掉“你在……”，天气照写', () => {
+    const text = timeContextOf(EVENING, { weather: WEATHER });
+    assert.ok(!text.includes('你在'));
+    assert.ok(text.includes('工作日，外面阴，气温 13.1°C'));
+  });
+
+  test('整数气温不带小数点', () => {
+    const text = timeContextOf(EVENING, { weather: { ...WEATHER, temperatureC: 20, apparentC: 20 } });
+    assert.ok(text.includes('气温 20°C，体感 20°C'), `实际：${text}`);
+  });
+
+  test('非法 Date 且给了 env：仍返回空串', () => {
+    assert.equal(timeContextOf(new Date('nope'), { city: '南昌市' }), '');
   });
 });

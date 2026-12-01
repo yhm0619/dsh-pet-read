@@ -1,30 +1,29 @@
 /**
- * 人设拼装（host 半侧，纯逻辑）：碎碎念与对话共用的 system 提示词在**这一处**拼好。
+ * 人设拼装（宿主半侧，纯逻辑）：碎碎念与对话共用的 system 提示词只在这一处拼好。
  *
- * 拼装 = 三段，顺序固定：
- *   ① 人设正文：`pets[].whisperPrompt`（实例级）优先，没写回落到所属条目顶层的 `whisperPrompt`；
- *   ② 名字声明：「你的名字是“<name>”。」——name 已经是实例级（缺失时 mergePet 已按 id 填好），
- *      所以两只人设相同的宠物也各有自己的名字行；
- *   ③ 时间背景：`time-context.ts` 的 timeContextOf(new Date())——日期/星期/时刻/时段/工作日或周末/节日从句，
- *      每次生成都现算，绝不缓存（碎碎念与对话各调一次，拿到的都是**那一刻**）。
- *
- * 为什么不把 ②③ 做成配置项 / 占位符：拼装点必须唯一。配置里放 `{{name}}` 之类等于开第二个拼装点，
- * 用户写一个占位符就能拼出第二套规则，且以后改名/改时间格式要回填历史配置。
- *
- * 本模块不碰 IO、不读时钟（Date 由调用方传入），故能在 node:test 里直接跑（不必起宿主）；
- * 也正因为它纯，`petSystemPrompt`（index.ts）只剩"取字段 → 调这个函数"。
+ * 四段，顺序固定：人设正文（实例 whisperPrompt → 条目 whisperPrompt → 空串）、名字声明、
+ * 时间背景（timeContextOf 现算，不缓存）、历史时间说明（仅在对话且有历史时追加）。
+ * 不碰 IO、不读时钟，Date 由调用方传入；也不负责取字段与
+ * 发起生成（index.ts 的 petSystemPrompt 只做「取字段 → 调这里」）。
+ * 必须始终成立：拼装点唯一——不给名字与时间开占位符配置，否则等于出现第二个拼装点。
+ * @module dsh-pet/src/host/persona
  */
-import { timeContextOf } from './time-context';
+import { timeContextOf, type TimeContextEnv } from './time-context.ts';
 
 /**
- * 某宠物最终生效的人设正文（不含名字与时间）：
- * `pets[].whisperPrompt`（实例级）→ 条目顶层 `whisperPrompt` → 空串。
+ * 历史时间说明：历史里 user 消息带 `[月日 时:分]` 前缀时追加，让模型知道那些时刻可以用来算跨度。
  *
- * 语义是**替换**而不是拼接：实例写了就完全取代条目那一份。拼接会让两段人设互相打架
- * （条目写「你是蓝发女仆」、实例写「你是黑发猫娘」，模型收到两个身份）。
+ * 措辞把前缀限定为「对话记录里的时间标注」而不是「回复格式」；前缀只标在 user 消息上——
+ * 标在 assistant 上时模型会照抄成自己的说话格式（出现过回复以 `[11:54]` 开头）。
+ */
+const HISTORY_TIMES_LINE =
+  '【历史】对话记录里，主人的话前面标着 [月日 时:分]，那是那句话发生的时刻；它只是记录里的时间标注，不是你的说话格式。判断“多久以前”“隔了几天”时按它换算，别把隔了很久的话当成刚说过的。你的回复直接从正文开始，不要写时间、不要加方括号前缀。';
+
+/**
+ * 某宠物最终生效的人设正文（不含名字与时间）：实例 whisperPrompt → 条目 whisperPrompt → 空串。
  *
- * 实例级的值由 host/config.ts 的 mergePet 过滤过（只放行非空字符串），这里仍做一次
- * `trim()` 判空——petPersona 也是导出函数，不能假设调用方一定走了合并器。
+ * 语义是替换而不是拼接：两段人设同时生效会让模型收到两个身份。
+ * 实例级的值合并器已过滤过，这里仍 trim 判空——petPersona 也是导出函数，不能假设调用方走了合并器。
  */
 export function petPersona(conf: Record<string, unknown>, pet: Record<string, unknown>): string {
   const own = pet.whisperPrompt;
@@ -43,21 +42,28 @@ export interface SystemPromptParts {
   id: string;
   /** 生成这一刻（生产传 new Date()，测试传固定日期） */
   now: Date;
+  /** 历史消息是否带时间前缀；缺省 false（碎碎念没有历史，不该出现【历史】段） */
+  historyTimes?: boolean;
+  /** 时间行附带的环境事实（城市与天气）；缺省 = 只写时间，与加入环境前一致 */
+  env?: TimeContextEnv;
 }
 
 /**
- * 拼出最终 system 提示词：人设正文 + 名字声明 + 时间背景。
+ * 拼出最终 system 提示词：人设正文 + 名字声明 + 时间背景 +（对话时）历史时间说明。
  *
- * 边界：
- *   - prompt 为空 → 不加前导换行（不会产出以 `\n` 开头的提示词）；
- *   - name 与 id 都为空 → 整段名字声明不加（不可能发生：id 是合并器的必填字段）；
- *   - now 非法（NaN）→ timeContextOf 返回空串，整行时间背景不加（宁缺，也不把 NaN 拼进提示词）。
+ * 边界：prompt 为空时不留前导换行；name 与 id 都取不到时整段名字声明省略；
+ * now 非法（NaN）时 timeContextOf 返回空串，时间背景与【历史】整行不加
+ * （宁缺，也不把 NaN 拼进提示词；没有时间背景时【历史】的“现在”无从对照，留着只会自相矛盾）。
  */
 export function composeSystemPrompt(parts: SystemPromptParts): string {
   const name = String(parts.name || parts.id);
   const nameLine = name ? '你的名字是“' + name + '”。' : '';
   const lines = [parts.prompt, nameLine].filter((line) => line !== '');
-  const time = timeContextOf(parts.now);
-  if (time) lines.push(time);
+  const time = timeContextOf(parts.now, parts.env);
+  if (time) {
+    lines.push(time);
+    // 【历史】跟着时间背景走：它整句都在引用“现在”，没有时间背景时不成立
+    if (parts.historyTimes === true) lines.push(HISTORY_TIMES_LINE);
+  }
   return lines.join('\n');
 }

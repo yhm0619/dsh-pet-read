@@ -18,6 +18,7 @@ import {
   migrateUserConfig,
   readAllConfig,
   readUserConfig,
+  removeRoundsByTs,
   saveUserConfig,
   sliceMemoryRounds,
   syncUserConfigFromDefault,
@@ -161,6 +162,93 @@ describe('readAllConfig —— events 缺失仍回退默认（既有行为不回
       overlay: { whisperPrompt: '改个提示词' },
       expectWorkStatus: BASE.animations.events.workStatus,
     });
+  });
+});
+
+describe('readAllConfig —— animations.sleep（可选段）校验', () => {
+  /** 用给定 sleep 覆盖内置默认的 animations，读回成品里 main 条目的 animations */
+  function mergedAnimations(sleep: unknown): Record<string, unknown> {
+    const animations = sleep === undefined ? BASE.animations : { ...BASE.animations, sleep };
+    return readAllConfig(withBase({}, { animations })).main.animations as Record<string, unknown>;
+  }
+
+  test('合法的一整套原样保留（start / loop / end 三个候选数组）', () => {
+    const sleep = [{ start: ['蹲-开始'], loop: ['蹲-循环'], end: ['蹲-起来'] }];
+    assert.deepEqual(mergedAnimations(sleep).sleep, sleep);
+  });
+
+  test('不写 sleep：合法，该条目只是没有睡觉功能（其余动画不受影响）', () => {
+    const anim = mergedAnimations(undefined);
+    assert.equal(anim.sleep, undefined);
+    assert.deepEqual(anim.idle, BASE.animations.idle);
+  });
+
+  test('非法形态整段回退默认：空套数组 / 空段 / 缺段 / 空串成员 / 非字符串成员 / 非数组', () => {
+    const bad: unknown[] = [
+      [],
+      [{ start: [], loop: ['蹲-循环'], end: ['蹲-起来'] }],
+      [{ start: ['蹲-开始'], loop: ['蹲-循环'] }],
+      [{ start: ['蹲-开始'], loop: ['蹲-循环'], end: [''] }],
+      [{ start: ['蹲-开始'], loop: ['蹲-循环'], end: [1] }],
+      'sleep',
+    ];
+    for (const sleep of bad) {
+      assert.deepEqual(mergedAnimations(sleep), BASE.animations, `非法 sleep 必须整段回退：${JSON.stringify(sleep)}`);
+    }
+  });
+
+  test('种类文件自己写 animations 但不写 sleep：合法，只是该种类没有睡觉功能', () => {
+    const paths = withBase({});
+    mkdirSync(paths.petDir, { recursive: true });
+    writeFileSync(
+      join(paths.petDir, 'pig-config.json'),
+      JSON.stringify({
+        pets: [{ id: 'pig1', name: '猪', display: 'web' }],
+        animations: BASE.animations,
+        animationWeights: BASE.animationWeights,
+      }),
+    );
+    const pig = readAllConfig(paths).pig.animations as Record<string, unknown>;
+    assert.equal(pig.sleep, undefined);
+    assert.deepEqual(pig.idle, BASE.animations.idle, '没写 sleep 不得让整份 animations 失效');
+  });
+});
+
+describe('readAllConfig —— animations.baifan（内置玩法动画，可选段）校验', () => {
+  /** 用给定 baifan 覆盖内置默认的 animations，读回成品里 main 条目的 animations */
+  function mergedAnimations(baifan: unknown): Record<string, unknown> {
+    const animations = baifan === undefined ? BASE.animations : { ...BASE.animations, baifan };
+    return readAllConfig(withBase({}, { animations })).main.animations as Record<string, unknown>;
+  }
+
+  /** 合法的五个槽位（顺序即玩法契约，见 shared/types 的 Animations） */
+  const SLOTS = ['跑向底部', '侧身追', '期待', '吃碗饭', '吃饭团'];
+
+  test('合法的五个名字原样保留', () => {
+    assert.deepEqual(mergedAnimations(SLOTS).baifan, SLOTS);
+  });
+
+  test('不写 baifan：合法，该条目只是没有这个玩法（其余动画不受影响）', () => {
+    const anim = mergedAnimations(undefined);
+    assert.equal(anim.baifan, undefined);
+    assert.deepEqual(anim.idle, BASE.animations.idle);
+  });
+
+  test('非法形态整段回退默认：少一个 / 多一个 / 空串 / 非字符串 / 非数组', () => {
+    const bad: unknown[] = [
+      ['跑向底部', '侧身追', '期待', '吃碗饭'],
+      [...SLOTS, '吃饭团'],
+      ['跑向底部', '侧身追', '期待', '吃碗饭', ''],
+      ['跑向底部', '侧身追', '期待', '吃碗饭', 1],
+      'baifan',
+    ];
+    for (const baifan of bad) {
+      assert.deepEqual(
+        mergedAnimations(baifan),
+        BASE.animations,
+        `非法 baifan 必须整段回退：${JSON.stringify(baifan)}`,
+      );
+    }
   });
 });
 
@@ -339,7 +427,206 @@ describe('readUserConfig —— 用户层读取必须容忍 JSONC 注释（保�
   });
 });
 
+describe('saveUserConfig —— 系统托盘开关（trayEnabled）', () => {
+  test('非法值整包拒绝（与其它全局布尔同口径，不静默丢用户输入）', () => {
+    assert.equal(saveUserConfig({ pets: PETS, trayEnabled: 'false' }, undefined), null);
+    assert.equal(saveUserConfig({ pets: PETS, trayEnabled: 0 }, undefined), null);
+  });
+
+  test('请求体没带 → 透传磁盘旧值（不得把用户关掉的托盘又打开）', () => {
+    const out = saveUserConfig({ pets: PETS }, { trayEnabled: false }) as Record<string, unknown>;
+    assert.equal(out.trayEnabled, false);
+  });
+
+  test('请求体带了 → 以请求体为准', () => {
+    const out = saveUserConfig({ pets: PETS, trayEnabled: false }, { trayEnabled: true }) as Record<string, unknown>;
+    assert.equal(out.trayEnabled, false);
+  });
+});
+
+describe('saveUserConfig —— 天气城市覆盖（environmentCity）', () => {
+  test('非法值整包拒绝：非字符串与超长都不收', () => {
+    assert.equal(saveUserConfig({ pets: PETS, environmentCity: 42 }, undefined), null);
+    assert.equal(saveUserConfig({ pets: PETS, environmentCity: '城'.repeat(33) }, undefined), null);
+  });
+
+  test('空串是有效值：清空 = 恢复自动定位，必须落盘', () => {
+    const out = saveUserConfig(
+      { pets: PETS, environmentCity: '' },
+      {
+        environmentCity: '南京市',
+      },
+    ) as Record<string, unknown>;
+    assert.equal(out.environmentCity, '');
+  });
+
+  test('请求体带了 → 去首尾空白后写入', () => {
+    const out = saveUserConfig({ pets: PETS, environmentCity: '  扬州市  ' }, undefined) as Record<string, unknown>;
+    assert.equal(out.environmentCity, '扬州市');
+  });
+
+  test('请求体没带 → 透传磁盘旧值（不得把用户填的城市抹掉）', () => {
+    const out = saveUserConfig({ pets: PETS }, { environmentCity: '扬州市' }) as Record<string, unknown>;
+    assert.equal(out.environmentCity, '扬州市');
+  });
+});
+
+describe('readAllConfig —— 天气城市覆盖（只读 main）', () => {
+  test('用户层写了 → 取用户层的值', () => {
+    const merged = readAllConfig(withBase({ environmentCity: '' }, { environmentCity: '扬州市' }));
+    assert.equal(merged.main.environmentCity, '扬州市');
+  });
+
+  test('用户层没写 → 取内置默认（空串 = 跟随 IP 自动定位）', () => {
+    const merged = readAllConfig(withBase({ environmentCity: '' }));
+    assert.equal(merged.main.environmentCity, '');
+  });
+
+  test('用户层写了非法值 → 告警并回退默认', () => {
+    const merged = readAllConfig(withBase({ environmentCity: '' }, { environmentCity: 42 }));
+    assert.equal(merged.main.environmentCity, '');
+  });
+});
+
+describe('JSONC 配置读取：字符串中的注释标记与转义', () => {
+  const prompts = [
+    '请原样解释 // 示例 这段文字',
+    '请原样解释 /* 示例 */ 这段文字',
+    '链接 https://example.test/a//b?q=/*text*/',
+    '请解释 "引号内的 // 内容" 和 /* 内容 */',
+    String.raw`反斜杠 \\ 与转义引号 \" 后面的 // 内容`,
+    '结尾反斜杠 \\',
+  ];
+
+  for (const whisperPrompt of prompts) {
+    test(`读取与合并原样保留 ${JSON.stringify(whisperPrompt)}`, () => {
+      const overlay = { whisperPrompt, metadata: { '/* 字段名 */': '// 字段值' } };
+      const { paths, dir } = pathsWithUser('// 外部行注释\n' + JSON.stringify(overlay) + '\n/* 外部块注释 */');
+      try {
+        assert.deepEqual(readUserConfig(paths), overlay);
+        assert.equal(userConfigUnparsable(paths), false);
+        assert.equal(readAllConfig(paths).main.whisperPrompt, whisperPrompt);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+
+  test('注释中的引号和注释标记不影响 CRLF、CR 与文件末尾行注释', () => {
+    const { paths, dir } = pathsWithUser(
+      '// " /* 行注释\r\n{\r  /* " // 块注释\r\n */ "chatMemoryRounds": 3\r}\r// 文件末尾',
+    );
+    try {
+      assert.deepEqual(readUserConfig(paths), { chatMemoryRounds: 3 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('读取后保存保留提示词内容及高级配置', () => {
+    const overlay = { whisperPrompt: '解释 // 和 /* */', physics: BASE.physics, animations: BASE.animations };
+    const { paths, dir } = pathsWithUser(JSON.stringify(overlay));
+    try {
+      const out = saveUserConfig({ pets: BASE.pets }, readUserConfig(paths)) as Record<string, unknown>;
+      assert.equal(out.whisperPrompt, overlay.whisperPrompt);
+      assert.deepEqual(out.physics, overlay.physics);
+      assert.deepEqual(out.animations, overlay.animations);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  for (const raw of ['{"chatMemoryRounds": 1/* 注释 */2}', '{"chatMemoryRounds": 3} /* 未结束']) {
+    test(`拒绝损坏的配置 ${raw}`, () => {
+      const { paths, dir } = pathsWithUser(raw);
+      try {
+        assert.equal(readUserConfig(paths), undefined);
+        assert.equal(userConfigUnparsable(paths), true);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+});
+
 const PETS = BASE.pets;
+
+describe('saveUserConfig pet IDs', () => {
+  test('rejects repeated IDs before writing a configuration that would lose a pet', () => {
+    assert.equal(
+      saveOnce({
+        pets: [
+          { ...PETS[0], name: 'first' },
+          { ...PETS[0], name: 'second' },
+        ],
+      }),
+      null,
+    );
+  });
+
+  test('rejects IDs that collide after the same trimming used during reads', () => {
+    assert.equal(
+      saveOnce({
+        pets: [
+          { ...PETS[0], id: ' main ' },
+          { ...PETS[0], id: 'main' },
+        ],
+      }),
+      null,
+    );
+  });
+
+  test('rejects blank and non-string IDs instead of writing unreadable entries', () => {
+    for (const id of ['', '   ', '\t\n', 42, true, null, {}, ['main']]) {
+      assert.equal(saveOnce({ pets: [{ ...PETS[0], id }] }), null, JSON.stringify(id));
+    }
+  });
+
+  test('canonical IDs survive a save/read round trip, including Chinese IDs', () => {
+    const clean = saveOnce({
+      pets: [
+        { ...PETS[0], id: ' main ' },
+        { ...PETS[0], id: ' 副宠 ' },
+      ],
+    });
+    assert.ok(clean);
+    const pets = clean.pets as Record<string, unknown>[];
+    assert.deepEqual(
+      pets.map((p) => p.id),
+      ['main', '副宠'],
+    );
+    const paths = withBase({}, clean);
+    try {
+      assert.deepEqual(
+        (readAllConfig(paths).main.pets as Record<string, unknown>[]).map((p) => p.id),
+        ['main', '副宠'],
+      );
+    } finally {
+      rmSync(dirname(paths.defaultFile), { recursive: true, force: true });
+    }
+  });
+
+  test('keeps distinct case-sensitive IDs and allows matching display names', () => {
+    const clean = saveOnce({
+      pets: [
+        { ...PETS[0], id: 'Blue' },
+        { ...PETS[0], id: 'blue' },
+      ],
+    });
+    assert.ok(clean);
+    assert.deepEqual(
+      (clean.pets as Record<string, unknown>[]).map((p) => p.id),
+      ['Blue', 'blue'],
+    );
+  });
+
+  test('retains the ID length limit and path character restrictions', () => {
+    assert.ok(saveOnce({ pets: [{ ...PETS[0], id: 'a'.repeat(64) }] }));
+    for (const id of ['a'.repeat(65), 'pet/name', 'pet\\name', 'pet:name', 'pet\0name']) {
+      assert.equal(saveOnce({ pets: [{ ...PETS[0], id }] }), null);
+    }
+  });
+});
 
 describe('saveUserConfig —— 表情包配图开关（白名单 + 透传保留）', () => {
   test('两个配图开关随请求体写入', () => {
@@ -372,6 +659,42 @@ describe('saveUserConfig —— 表情包配图开关（白名单 + 透传保留
     );
     assert.equal(out?.whisperImageEnabled, true); // 请求体优先
     assert.equal(out?.chatImageEnabled, true); // 未传的旧值仍透传保留
+  });
+});
+
+describe('saveUserConfig —— 对话动作联动开关（白名单 + 透传保留）', () => {
+  test('随请求体写入，缺省不凭空造字段', () => {
+    const out = saveOnce({ pets: PETS, chatAnimationEnabled: false });
+    assert.equal(out?.chatAnimationEnabled, false);
+    assert.equal('chatAnimationEnabled' in (saveOnce({ pets: PETS }) ?? {}), false);
+  });
+
+  test('传非布尔 → 整体拒绝（宿主回 400）', () => {
+    assert.equal(saveOnce({ pets: PETS, chatAnimationEnabled: 'yes' }), null);
+  });
+
+  test('请求体传了就覆盖磁盘旧值', () => {
+    const out = saveOnce({ pets: PETS, chatAnimationEnabled: true }, { pets: PETS, chatAnimationEnabled: false });
+    assert.equal(out?.chatAnimationEnabled, true);
+  });
+});
+
+describe('readAllConfig —— 对话动作联动开关合并（用户层可覆盖 / 非法回退默认）', () => {
+  test('内置默认 true；用户层写 false → 读 false', () => {
+    assert.equal(readAllConfig(withBase({ chatAnimationEnabled: true })).main.chatAnimationEnabled, true);
+    assert.equal(
+      readAllConfig(withBase({ chatAnimationEnabled: true }, { chatAnimationEnabled: false })).main
+        .chatAnimationEnabled,
+      false,
+    );
+  });
+
+  test('用户层写了非法值 → 回退内置默认', () => {
+    assert.equal(
+      readAllConfig(withBase({ chatAnimationEnabled: true }, { chatAnimationEnabled: 'yes' })).main
+        .chatAnimationEnabled,
+      true,
+    );
   });
 });
 
@@ -532,6 +855,56 @@ describe('saveUserConfig —— 实例级人设 whisperPrompt（白名单 + 清�
   });
 });
 
+describe('配置合并与保存 —— sizePercent（合法才落键，缺省按默认 20 消费）', () => {
+  const petAt = (merged: Record<string, Record<string, unknown>>): Record<string, unknown> =>
+    (merged.main.pets as Record<string, unknown>[])[0];
+
+  test('实例写了合法百分比 → 原样带出', () => {
+    const pet = petAt(readAllConfig(withBase({}, { pets: [{ ...BASE.pets[0], sizePercent: 40 }] })));
+    assert.equal(pet.sizePercent, 40);
+  });
+
+  test('没写 → 不落键（渲染侧按默认 20，文件不长多余的键；无用户层时形状也一致）', () => {
+    assert.equal('sizePercent' in petAt(readAllConfig(withBase({}))), false);
+  });
+
+  test('非数字或小于 1 → 不落键并告警，不抛错', () => {
+    for (const value of [0, -5, '40', null, { a: 1 }, true]) {
+      const pet = petAt(readAllConfig(withBase({}, { pets: [{ ...BASE.pets[0], sizePercent: value }] })));
+      assert.equal('sizePercent' in pet, false, `${JSON.stringify(value)} 应被忽略`);
+    }
+  });
+
+  test('边界值与超过 100 都合法（不设上限）', () => {
+    for (const value of [1, 100, 150]) {
+      const pet = petAt(readAllConfig(withBase({}, { pets: [{ ...BASE.pets[0], sizePercent: value }] })));
+      assert.equal(pet.sizePercent, value);
+    }
+  });
+
+  test('saveUserConfig：合法百分比落盘（不在白名单就会被保存悄悄丢掉）', () => {
+    const out = saveOnce({ pets: [{ ...PETS[0], sizePercent: 40 }] });
+    assert.equal((out?.pets as Record<string, unknown>[])[0].sizePercent, 40);
+  });
+
+  test('saveUserConfig：未传 → 不凭空造字段', () => {
+    const out = saveOnce({ pets: PETS });
+    assert.equal('sizePercent' in (out?.pets as Record<string, unknown>[])[0], false);
+  });
+
+  test('saveUserConfig：传了非法值 → 整体拒绝（宿主回 400，不静默丢输入）', () => {
+    for (const value of [0, -1, '40']) {
+      assert.equal(saveOnce({ pets: [{ ...PETS[0], sizePercent: value }] }), null, `${JSON.stringify(value)} 应被拒绝`);
+    }
+  });
+
+  test('合并结果直接喂回 save：百分比往返不丢', () => {
+    const merged = readAllConfig(withBase({}, { pets: [{ ...BASE.pets[0], sizePercent: 40 }] }));
+    const layerPets = merged.main.pets as Record<string, unknown>[];
+    assert.equal((saveOnce({ pets: layerPets })?.pets as Record<string, unknown>[])[0].sizePercent, 40);
+  });
+});
+
 describe('saveUserConfig —— 物理参数 physics（白名单 + 透传保留）', () => {
   const PHYS: Record<string, unknown> = BASE.physics;
 
@@ -549,6 +922,27 @@ describe('saveUserConfig —— 物理参数 physics（白名单 + 透传保留�
   test('请求体覆盖磁盘旧值（与四个全局开关同一语义）', () => {
     const out = saveOnce({ pets: PETS, physics: { ...PHYS, throwPower: 2 } }, { pets: PETS, physics: PHYS });
     assert.equal((out?.physics as Record<string, unknown>).throwPower, 2);
+  });
+
+  test('hapticEnabled：缺键合法（旧配置按默认开），非布尔整段拒绝', () => {
+    const missing: Record<string, unknown> = { ...PHYS };
+    delete missing.hapticEnabled;
+    const kept = saveOnce({ pets: PETS, physics: missing });
+    assert.ok(kept, '缺键不该被整段拒绝');
+    assert.equal('hapticEnabled' in (kept?.physics as Record<string, unknown>), false, '没写就不凭空补键');
+    assert.ok(saveOnce({ pets: PETS, physics: { ...PHYS, hapticEnabled: false } }), '显式关了要能落盘');
+    assert.equal(saveOnce({ pets: PETS, physics: { ...PHYS, hapticEnabled: 'yes' } }), null);
+  });
+
+  test('tiltGravity / shakeThrow：缺键合法（走默认），非布尔整段拒绝', () => {
+    const missing: Record<string, unknown> = { ...PHYS };
+    delete missing.tiltGravity;
+    delete missing.shakeThrow;
+    assert.ok(saveOnce({ pets: PETS, physics: missing }), '缺键不该被整段拒绝');
+    assert.ok(saveOnce({ pets: PETS, physics: { ...PHYS, tiltGravity: true } }), '单独开倾斜要能落盘');
+    assert.ok(saveOnce({ pets: PETS, physics: { ...PHYS, shakeThrow: true } }), '单独开摇一摇要能落盘');
+    assert.equal(saveOnce({ pets: PETS, physics: { ...PHYS, tiltGravity: 'on' } }), null);
+    assert.equal(saveOnce({ pets: PETS, physics: { ...PHYS, shakeThrow: 1 } }), null);
   });
 
   test('非法值 → 整体拒绝（宿主回 400；与读取侧 physicsValid 同一套规则）', () => {
@@ -569,6 +963,31 @@ describe('saveUserConfig —— 物理参数 physics（白名单 + 透传保留�
     for (const [name, value] of bad) {
       assert.equal(saveOnce({ pets: PETS, physics: value }), null, `${name} 必须被拒绝`);
     }
+  });
+});
+
+describe('saveUserConfig —— 动作频率 animationWeights（白名单 + 透传保留）', () => {
+  const WEIGHTS = { idle: 30, turn: 5, move: 5 };
+
+  test('整段随请求体写入（设置页「动作频率」卡）', () => {
+    const out = saveOnce({ pets: PETS, animationWeights: WEIGHTS });
+    assert.deepEqual(out?.animationWeights, WEIGHTS, 'animationWeights 必须按请求体整段写入');
+  });
+
+  test('未传时透传磁盘旧值；磁盘上也没有则不凭空造字段', () => {
+    const kept = saveOnce({ pets: PETS }, { pets: PETS, animationWeights: WEIGHTS });
+    assert.deepEqual(kept?.animationWeights, WEIGHTS, '未传时必须原样保留磁盘上的手改值');
+    assert.equal('animationWeights' in (saveOnce({ pets: PETS }) ?? {}), false, '磁盘上也没有时不得凭空写入');
+  });
+
+  test('数值归一化：字符串也按数字落盘', () => {
+    const out = saveOnce({ pets: PETS, animationWeights: { idle: '30', turn: 5, move: 5 } });
+    assert.deepEqual(out?.animationWeights, WEIGHTS);
+  });
+
+  test('非法值 → 整体拒绝（负数与非对象是脏值）', () => {
+    assert.equal(saveOnce({ pets: PETS, animationWeights: { idle: -1, turn: 5, move: 5 } }), null);
+    assert.equal(saveOnce({ pets: PETS, animationWeights: '30' }), null);
   });
 });
 
@@ -625,6 +1044,73 @@ describe('saveUserConfig —— 碎碎念 / 对话模型（白名单 + 透传保
     for (const [name, value] of bad) {
       assert.equal(saveOnce({ pets: PETS, whisperModel: value }), null, `whisperModel ${name} 必须被拒绝`);
       assert.equal(saveOnce({ pets: PETS, chatModel: value }), null, `chatModel ${name} 必须被拒绝`);
+    }
+  });
+});
+
+describe('saveUserConfig —— 语音细分开关（白名单 + 透传保留）', () => {
+  test('随请求体写入（设置页「语音播报」卡的两个开关）', () => {
+    const out = saveOnce({ pets: PETS, voiceWhisperEnabled: true, voiceTodoEnabled: true });
+    assert.equal(out?.voiceWhisperEnabled, true);
+    assert.equal(out?.voiceTodoEnabled, true);
+  });
+
+  test('false 是合法值，照常落盘', () => {
+    const out = saveOnce({ pets: PETS, voiceWhisperEnabled: false, voiceTodoEnabled: false });
+    assert.equal(out?.voiceWhisperEnabled, false, 'false 不能被当成「没传」而走透传');
+    assert.equal(out?.voiceTodoEnabled, false);
+  });
+
+  test('未传时透传磁盘旧值；磁盘上也没有则不凭空造字段', () => {
+    const kept = saveOnce({ pets: PETS }, { pets: PETS, voiceWhisperEnabled: true, voiceTodoEnabled: true });
+    assert.equal(kept?.voiceWhisperEnabled, true, '未传时必须原样保留磁盘上的手改值');
+    assert.equal(kept?.voiceTodoEnabled, true);
+    const fresh = saveOnce({ pets: PETS }) ?? {};
+    assert.equal('voiceWhisperEnabled' in fresh, false, '磁盘上也没有时不得凭空写入');
+    assert.equal('voiceTodoEnabled' in fresh, false);
+  });
+
+  test('非布尔 → 整体拒绝（宿主回 400；与读取侧 topFieldValid 同一套规则）', () => {
+    for (const value of ['true', 1, null, {}, []]) {
+      assert.equal(
+        saveOnce({ pets: PETS, voiceWhisperEnabled: value }),
+        null,
+        `voiceWhisperEnabled ${JSON.stringify(value)} 必须被拒绝`,
+      );
+      assert.equal(
+        saveOnce({ pets: PETS, voiceTodoEnabled: value }),
+        null,
+        `voiceTodoEnabled ${JSON.stringify(value)} 必须被拒绝`,
+      );
+    }
+  });
+});
+
+describe('saveUserConfig —— 工作状态播报开关（白名单 + 透传保留）', () => {
+  test('随请求体写入（设置页「语音播报」卡的第四个开关）', () => {
+    const out = saveOnce({ pets: PETS, voiceNotifyEnabled: true });
+    assert.equal(out?.voiceNotifyEnabled, true);
+  });
+
+  test('false 是合法值，照常落盘', () => {
+    const out = saveOnce({ pets: PETS, voiceNotifyEnabled: false });
+    assert.equal(out?.voiceNotifyEnabled, false, 'false 不能被当成「没传」而走透传');
+  });
+
+  test('未传时透传磁盘旧值；磁盘上也没有则不凭空造字段', () => {
+    const kept = saveOnce({ pets: PETS }, { pets: PETS, voiceNotifyEnabled: true });
+    assert.equal(kept?.voiceNotifyEnabled, true, '未传时必须原样保留磁盘上的手改值');
+    const fresh = saveOnce({ pets: PETS }) ?? {};
+    assert.equal('voiceNotifyEnabled' in fresh, false, '磁盘上也没有时不得凭空写入');
+  });
+
+  test('非布尔 → 整体拒绝（与读取侧 topFieldValid 同一套规则）', () => {
+    for (const value of ['true', 1, null, {}, []]) {
+      assert.equal(
+        saveOnce({ pets: PETS, voiceNotifyEnabled: value }),
+        null,
+        `voiceNotifyEnabled ${JSON.stringify(value)} 必须被拒绝`,
+      );
     }
   });
 });
@@ -793,7 +1279,7 @@ describe('readAllConfig —— 宠物固定合并（缺失取默认 / 非法回�
 });
 
 describe('syncUserConfigFromDefault —— 同步（内置默认原文写入用户层）', () => {
-  /** 默认文件写入给定原文；用户文件故意放在**尚不存在**的子目录里（验证父目录自建） */
+  /** 默认文件写入给定原文；用户文件故意放在尚不存在的子目录里（验证父目录自建） */
   function fixture(raw: string): { paths: ConfigPaths; dir: string } {
     const dir = mkdtempSync(join(tmpdir(), 'dsh-pet-sync-test-'));
     const paths: ConfigPaths = {
@@ -832,7 +1318,7 @@ describe('syncUserConfigFromDefault —— 同步（内置默认原文写入用�
     try {
       const before = readAllConfig(paths); // 无用户层：纯内置默认
       syncUserConfigFromDefault(paths);
-      // deepStrictEqual：值/结构必须完全一致。**不看键顺序**——用户层会走 mergePets 重建实例，
+      // deepStrictEqual：值/结构必须完全一致。不看键顺序——用户层会走 mergePets 重建实例，
       // 键序被规范化为 id 在前（纯外观差异；已用生产 assets/config.jsonc 实测确认值完全一致）。
       assert.deepStrictEqual(readAllConfig(paths), before);
     } finally {
@@ -855,10 +1341,11 @@ describe('syncUserConfigFromDefault —— 同步（内置默认原文写入用�
 /**
  * 文件宠物条目的基座 —— 「全局默认 + 种类可覆盖」。
  *
- * 判据：GLOBAL_DEFAULT_KEYS 那 9 个（physics / confineToScreen / 两个配图开关 / chatImageLimit /
- * chatMemoryRounds / whisperModel / chatModel / eventsRefreshSec）是**用户级「成本 / 偏好 /
- * 环境 / 节奏」参数**，用户层写了就对**所有条目**生效（含 pet pack）；种类文件自己写了就覆盖
- * 自己那份。其余顶层字段（人设 / 表情包 / 动画池 / 文案）的基座仍是**内置默认**——
+ * 判据：GLOBAL_DEFAULT_KEYS 列出的字段（physics / animationWeights / confineToScreen /
+ * 两个配图开关 / 对话动作联动开关 / chatImageLimit / chatMemoryRounds / whisperModel /
+ * chatModel / eventsRefreshSec 等）是用户级「成本 / 偏好 /
+ * 环境 / 节奏」参数，用户层写了就对所有条目生效（含 pet pack）；种类文件自己写了就覆盖
+ * 自己那份。其余顶层字段（人设 / 表情包 / 动画池 / 文案）的基座仍是内置默认——
  * 一个种类一份人设、一份池、一个表情包目录，各写一份才是 pet pack 的意义。
  */
 describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类可覆盖', () => {
@@ -867,6 +1354,7 @@ describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类
     ...BASE,
     whisperImageEnabled: true,
     chatImageEnabled: true,
+    chatAnimationEnabled: true,
     chatImageLimit: 0,
     confineToScreen: false,
     whisperModel: { provider: '', model: '' },
@@ -914,13 +1402,15 @@ describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类
     }
   }
 
-  test('用户层写了这 9 个字段 → 种类条目逐个继承（不再只吃内置默认）', () => {
+  test('用户层写了这些字段 → 种类条目逐个继承（不再只吃内置默认）', () => {
     const out = merged({
       overlay: {
         physics: { ...(BASE_FULL.physics as Record<string, unknown>), petCollision: true, gravity: 999 },
+        animationWeights: { idle: 40, turn: 2, move: 3 },
         confineToScreen: true,
         whisperImageEnabled: false,
         chatImageEnabled: false,
+        chatAnimationEnabled: false,
         chatImageLimit: 4,
         chatMemoryRounds: 9,
         whisperModel: { provider: 'p1', model: 'm1' },
@@ -932,9 +1422,11 @@ describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类
     const pig = out.pig;
     assert.equal(rec(pig.physics).petCollision, true, 'physics 应继承用户层');
     assert.equal(rec(pig.physics).gravity, 999);
+    assert.deepEqual(pig.animationWeights, { idle: 40, turn: 2, move: 3 }, 'animationWeights 应继承用户层');
     assert.equal(pig.confineToScreen, true);
     assert.equal(pig.whisperImageEnabled, false);
     assert.equal(pig.chatImageEnabled, false);
+    assert.equal(pig.chatAnimationEnabled, false, 'chatAnimationEnabled 应继承用户层');
     assert.equal(pig.chatImageLimit, 4, 'chatImageLimit 应继承用户层');
     assert.equal(pig.chatMemoryRounds, 9);
     assert.deepEqual(pig.whisperModel, { provider: 'p1', model: 'm1' });
@@ -942,6 +1434,7 @@ describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类
     assert.deepEqual(pig.eventsRefreshSec, { balance: 900, whisper: 60 });
     // 对照：main 条目一直就是用户层（行为不变）
     assert.equal(rec(out.main.physics).gravity, 999);
+    assert.deepEqual(out.main.animationWeights, { idle: 40, turn: 2, move: 3 });
     assert.equal(out.main.chatMemoryRounds, 9);
   });
 
@@ -956,6 +1449,7 @@ describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类
       pack: {
         ...PACK,
         physics: { ...(BASE_FULL.physics as Record<string, unknown>), gravity: 111 },
+        animationWeights: { idle: 5, turn: 5, move: 5 },
         chatMemoryRounds: 2,
         chatImageLimit: 6,
         whisperImageEnabled: true,
@@ -963,6 +1457,7 @@ describe('文件宠物条目 —— 全局默认（用户层作基座）+ 种类
     });
     const pig = out.pig;
     assert.equal(rec(pig.physics).gravity, 111, '种类自己写了 physics → 用自己那份');
+    assert.deepEqual(pig.animationWeights, { idle: 5, turn: 5, move: 5 }, '种类自己写了 animationWeights → 用自己那份');
     assert.equal(pig.chatMemoryRounds, 2, '种类自己写了 chatMemoryRounds → 用自己那份');
     assert.equal(pig.chatImageLimit, 6, '种类自己写了 chatImageLimit → 用自己那份');
     assert.equal(pig.whisperImageEnabled, true, '种类自己写了开关 → 用自己那份');
@@ -1079,5 +1574,41 @@ describe('sliceMemoryRounds —— chatMemoryRounds=0 必须真正不带历史�
 
   test('rounds=0 且消息列表原本为空 → 空', () => {
     assert.deepEqual(sliceMemoryRounds([], 0), []);
+  });
+});
+
+describe('removeRoundsByTs —— 按轮删除（一轮两条共享 ts，成对走）', () => {
+  const msgs = [
+    { content: 'u1', ts: 1000 },
+    { content: 'a1', ts: 1000 },
+    { content: 'u2', ts: 2000 },
+    { content: 'a2', ts: 2000 },
+  ];
+
+  test('命中的轮成对移除，其余原样保留', () => {
+    const r = removeRoundsByTs(msgs, [1000]);
+    assert.deepEqual(
+      r.messages.map((m) => m.content),
+      ['u2', 'a2'],
+    );
+    assert.equal(r.removed, 2);
+  });
+
+  test('不存在的 ts → 不改动，removed=0', () => {
+    const r = removeRoundsByTs(msgs, [999]);
+    assert.deepEqual(r.messages, msgs);
+    assert.equal(r.removed, 0);
+  });
+
+  test('空集合 → 一条都不删（清空是调用方的另一条分支，不能靠空集合表达）', () => {
+    const r = removeRoundsByTs(msgs, []);
+    assert.equal(r.messages.length, msgs.length);
+    assert.equal(r.removed, 0);
+  });
+
+  test('全部命中 → 空列表，removed 等于原长度', () => {
+    const r = removeRoundsByTs(msgs, [1000, 2000]);
+    assert.deepEqual(r.messages, []);
+    assert.equal(r.removed, 4);
   });
 });

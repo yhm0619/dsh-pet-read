@@ -68,6 +68,12 @@ Object.assign(PetSprite.prototype, {
   /** 一轮识屏：截屏 → POST 宿主 → 成功什么都不做（等 /state 把气泡送回来）。 */
   async runChatInteractiveTick() {
     if (!this.chatInteractiveOn || this.chatInteractiveBusy) return;
+    // 睡着时跳过：宿主对识屏端点有睡觉闸门，硬发只会每轮换回一句「我在睡觉」的拒绝台词。
+    // 醒来后下一拍自然接着看，不需要补一轮。
+    if (this.sleeping) {
+      this.scheduleChatInteractive(this.chatInteractiveIntervalSec() * 1000);
+      return;
+    }
     this.chatInteractiveBusy = true;
     const ctrl = new AbortController();
     const abortTimer = window.setTimeout(() => ctrl.abort(), INTERACTIVE_REQUEST_TIMEOUT_MS);
